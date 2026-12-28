@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Musix</title>
+<meta name="claude:search" content="A hum-to-instrument music maker. Hum or sing a tune, pick an instrument such as nadaswaram, veena, bansuri, sarangi, sitar, violin, saxophone or piano, and hear the same melody played on it, slides and ornaments included. Draws the voice as a line and the performance as a coloured ribbon, with tuning, scale and raga controls and a WAV download.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-fam="Strings">
+
+<header class="stage" id="stage">
+  <div class="wrap">
+    <div class="top">
+      <strong class="mark">Musix</strong>
+      <button class="text" id="addOpen">Add an instrument</button>
+    </div>
+    <h1 id="title">Hum a tune, hear it on the violin</h1>
+    <div class="graph">
+      <canvas id="graph" role="img" aria-label="Your voice as a line, the instrument as a ribbon"></canvas>
+      <p id="note" role="status"></p>
+    </div>
+    <div class="deck">
+      <button class="rec" id="rec"><i></i><span>Record</span></button>
+      <button class="play" id="play" disabled><i></i><span>Play</span></button>
+      <fieldset class="ab" id="ab">
+        <legend class="sr">What to hear</legend>
+        <label><input type="radio" name="ab" value="inst" checked><span>Instrument</span></label>
+        <label><input type="radio" name="ab" value="both"><span>Both</span></label>
+        <label><input type="radio" name="ab" value="voice"><span>My voice</span></label>
+      </fieldset>
+      <span class="gap"></span>
+      <label class="text file" for="file">Use an audio file</label>
+      <input type="file" id="file" accept="audio/*,video/mp4,video/webm" class="sr">
+      <button class="text" id="save" disabled>Save as WAV</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="pick" id="pick" aria-label="Choose an instrument"></section>
+
+  <section class="tune" aria-label="Shape the performance">
+    <div class="ctl">
+      <label for="correct">Pull to pitch</label>
+      <input type="range" id="correct" min="0" max="100" value="60">
+      <output for="correct"></output>
+      <small>Moves shaky notes onto pitch. Slides and gamakas stay.</small>
+    </div>
+    <div class="ctl">
+      <label for="expression">Added expression</label>
+      <input type="range" id="expression" min="0" max="100" value="25">
+      <output for="expression"></output>
+      <small>At zero it copies you exactly. Higher adds vibrato and soft slides in.</small>
+    </div>
+    <div class="ctl">
+      <label for="room">Room</label>
+      <input type="range" id="room" min="0" max="100" value="25">
+      <output for="room"></output>
+      <small>From a dry close-up to a hall.</small>
+    </div>
+    <div class="ctl pair">
+      <div>
+        <label for="scale">Scale or raga</label>
+        <select id="scale">
+          <option value="chromatic">Every note</option>
+          <option value="major">Major, Shankarabharanam</option>
+          <option value="minor">Minor, Natabhairavi</option>
+          <option value="harmonic">Harmonic minor, Keeravani</option>
+          <option value="mohanam">Mohanam, Bhoop</option>
+          <option value="hindolam">Hindolam, Malkauns</option>
+          <option value="kalyani">Kalyani, Yaman</option>
+          <option value="kharaharapriya">Kharaharapriya, Kafi</option>
+          <option value="mayamalavagowla">Mayamalavagowla, Bhairav</option>
+          <option value="hamsadhwani">Hamsadhwani</option>
+        </select>
+      </div>
+      <div>
+        <label for="key">Key (Sa)</label>
+        <select id="key"></select>
+      </div>
+      <div class="oct">
+        <span id="octLabel">Octave</span>
+        <div role="group" aria-labelledby="octLabel"><button id="octDown" aria-label="One octave lower">−</button><output id="oct">0</output><button id="octUp" aria-label="One octave higher">+</button></div>
+      </div>
+    </div>
+  </section>
+
+  <details class="src">
+    <summary>Where the sounds come from</summary>
+    <div id="credits"></div>
+  </details>
+</main>
+
+<dialog id="add">
+  <form method="dialog">
+    <h2>Add an instrument</h2>
+    <p>Give Musix a solo recording and it learns the sound: a sarod, an esraj, a kuzhal, or your own nadaswaram.</p>
+    <ul>
+      <li>One instrument playing alone: no drums or singing. A soft drone is fine if there are gaps between phrases.</li>
+      <li>30 seconds to 3 minutes, moving through low and high notes, soft and loud.</li>
+      <li>Blown and bowed instruments work best.</li>
+      <li>Use your own recording, or one you have permission to use.</li>
+    </ul>
+    <label for="myName">Name</label>
+    <input id="myName" maxlength="24" placeholder="Esraj">
+    <label class="drop" for="myFile" id="myDrop">Choose a recording</label>
+    <input type="file" id="myFile" accept="audio/*,video/mp4,video/webm" class="sr">
+    <p id="myNote" role="status"></p>
+    <div class="row"><button value="cancel" class="plain">Close</button><button id="myGo" class="solid" type="button" disabled>Learn this sound</button></div>
+  </form>
+</dialog>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
