@@ -90,7 +90,7 @@ export function leave() { clearTimeout(saveT); const s = song.now; if (s && s.tr
 /* ---------- making tracks ---------- */
 const base = kind => ({ id: uid(kind), kind, vol: 0.8, pan: 0, room: 0.25, tone: 0, mute: false, solo: false, start: 0 });
 const spread = s => { const n = s.tracks.filter(t => isTune(t) && !t.follow).length; return [0, -0.3, 0.3, -0.5, 0.5, -0.15, 0.15][n % 7]; };
-export const tuneTrack = (s, take, o = {}) => ({ ...base('tune'), take, takeBpm: s.bpm, inst: 'violin', correct: 0.6, expression: 0.25, octave: 0, harmony: 0, snap: 0, grid: 0.5, repeat: 1, nudge: 0, in: 0, out: 0, pan: spread(s), ...o });
+export const tuneTrack = (s, take, o = {}) => ({ ...base('tune'), room: 0.32, take, takeBpm: s.bpm, inst: 'violin', correct: 0.6, expression: 0.25, octave: 0, harmony: 0, snap: 0, grid: 0.5, repeat: 1, nudge: 0, in: 0, out: 0, pan: spread(s), ...o });
 export function beatTrack(s, style) { const b = Catalog.BEATS.find(x => x.id === style) || Catalog.BEATS.find(x => x.beats === s.beats), lv = { X: 0.95, x: 0.7, o: 0.4, '.': 0 }, lanes = {}; for (const [l, p] of Object.entries(b.lanes)) lanes[l] = [...p].map(c => lv[c]); return { ...base('beat'), vol: 0.72, room: 0.12, inst: b.kit, style: b.id, bars: b.bars, steps: Object.values(b.lanes)[0].length, swing: b.swing || 0, feel: ['kit-club', 'kit-808', 'kit-electro'].includes(b.kit) ? 0.15 : 0.7, fill: 4, lanes }; }
 export const clipOn = (st, k) => st && st.clips && st.clips.get(clipKey(k));
 export function bitsTrack(s) { let t = s.tracks.find(q => q.kind === 'bits'); if (!t) { t = { ...base('bits'), inst: 'fx', room: 0.18, clips: [] }; s.tracks.push(t); } return t; }

@@ -72,7 +72,7 @@ onSong(w => { if (!song.now || room.hidden) return; if (w === 'busy') return TL.
 onStem(() => TL.paint());
 
 /* ---------- adding tracks ---------- */
-const FIRST = ['violin', 'flute', 'nylonguitar', 'cello', 'bansuri', 'trumpet', 'piano', 'sitar', 'clarinet', 'choir'];
+const FIRST = ['flute', 'violin', 'nylonguitar', 'cello', 'bansuri', 'trumpet', 'piano', 'sitar', 'clarinet', 'choir'];
 const nextInst = () => FIRST.find(i => !song.now.tracks.some(t => t.inst === i)) || 'violin';
 async function addTune({ replace } = {}) {
   if (song.now.tracks.length >= 16 && !replace) return toast('A song holds up to 16 tracks'); wantPlay = null; stop(); const bar = song.now.beats, at = song.now.tracks.length ? Math.floor(transport.pos / spb() / bar + 0.02) * bar : 0, old = replace && find(replace), from = old ? Math.max(0, Math.floor((old.start + 0.01) / bar) * bar) : at; const got = await record({ mode: 'tune', at: from * spb() }); if (!got) return; place(got, from, got.timed, replace);

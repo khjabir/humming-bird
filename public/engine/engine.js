@@ -114,14 +114,20 @@
     for (let i = 0; i <= n; i++) { if (v(i)) { if (s < 0) s = i; } else if (s >= 0) { out.push([s, i]); s = -1; } }
     // bridge the short gaps that consonants make, unless there was real silence
     const m = []; for (const g of out) { const p = m[m.length - 1]; if (p && g[0] - p[1] <= 0.11 * FPS && Math.abs(midi[g[0]] - midi[p[1] - 1]) < 9) { p[1] = g[1]; } else m.push([...g]); }
-    return m.filter(g => { let pk = -200; for (let i = g[0]; i < g[1]; i++) if (db[i] > pk) pk = db[i]; return g[1] - g[0] >= 0.075 * FPS && pk > t.ref - 30; })
+    return m.filter(g => { let pk = -200; for (let i = g[0]; i < g[1]; i++) if (db[i] > pk) pk = db[i]; const L = g[1] - g[0]; return L >= 0.1 * FPS && pk > t.ref - (L < 0.2 * FPS ? 17 : 30); })
       .map(([a, b]) => {
         const len = b - a, p = new Float32Array(len), l = new Float32Array(len), gap = new Uint8Array(len); let last = -1;
         for (let i = 0; i < len; i++) { l[i] = db[a + i]; if (v(a + i)) { p[i] = midi[a + i]; if (last >= 0 && i - last > 1) for (let j = last + 1; j < i; j++) { p[j] = p[last] + (p[i] - p[last]) * (j - last) / (i - last); gap[j] = 1; } last = i; } }
         for (let i = last + 1; i < len; i++) p[i] = p[last];
         for (let i = 0; i < len; i++) if (gap[i]) l[i] = Math.min(l[i] - 9, t.ref - 14);
-        return { a, len, pitch: smooth(median(p, 3), 3), loud: smooth(l, 3) };
+        unslip(p); return { a, len, pitch: smooth(median(p, 3), 3), loud: smooth(l, 3) };
       });
+  }
+  /* a stretch that jumps an octave and comes back is the listener slipping, not the singer */
+  function unslip(p) {
+    const cut = [0]; for (let i = 1; i < p.length; i++) if (Math.abs(p[i] - p[i - 1]) > 8) cut.push(i); if (cut.length < 2) return; cut.push(p.length);
+    const mids = cut.slice(0, -1).map((a, k) => pct(p.subarray(a, cut[k + 1]), 0.5)), len = k => cut[k + 1] - cut[k]; let main = 0; for (let k = 1; k < mids.length; k++) if (len(k) > len(main)) main = k;
+    for (let k = 0; k < mids.length; k++) { if (k === main || len(k) > 0.6 * FPS) continue; const d = 12 * Math.round((mids[k] - mids[main]) / 12); if (d && Math.abs(mids[k] - mids[main] - d) < 5) for (let i = cut[k]; i < cut[k + 1]; i++) p[i] -= d; }
   }
   function tuningOffset(ph) { let s = 0, c = 0; for (const p of ph) { const sl = smooth(p.pitch, 14); for (let i = 4; i < p.len - 4; i++) { const v = Math.abs(sl[i + 4] - sl[i - 4]); if (v < 0.25) { const a = TAU * sl[i]; s += Math.sin(a); c += Math.cos(a); } } } const r = Math.hypot(s, c); return r > 20 ? Math.atan2(s, c) / TAU : 0; }
 
@@ -160,6 +166,13 @@
         if (l[i] < pk - 6 && l[i] < low) { low = l[i]; lowI = i; }
         if (lowI >= 0 && l[i] > low + 6 && i - st > MIN && g.b - i > MIN * 0.6) { ev.push({ a: lowI, m: g.m, again: true }); st = lowI; pk = l[i]; low = 1e9; lowI = -1; }
       }
+    }
+    /* One syllable is one note. The pitch often changes a moment before the voice dips and starts again, which would count twice, and the dip itself can hold a stray pitch. */
+    const ends = () => ev.forEach((e, i) => { e.b = i + 1 < ev.length ? ev[i + 1].a : n; }), loudest = e => { let k = -200; for (let i = e.a; i < e.b; i++) k = Math.max(k, l[i]); return k; }; ends();
+    for (let i = 0; i < ev.length; i++) {
+      const e = ev[i], L = ev[i - 1], N = ev[i + 1], d = e.b - e.a; let out = 0;       // 1: the note before lasts longer, 2: the note after starts sooner
+      if (N && N.again && N.m === e.m && d < S(0.13)) out = L ? 1 : 2; else if (e.again && L && d < S(0.13)) out = 1; else if (L && N && d < S(0.115) && loudest(e) < Math.min(loudest(L), loudest(N)) - 3.5) out = 1; else if (!L && N && d < S(0.115) && loudest(e) < loudest(N) - 3) out = 2; else if (L && !N && d < S(0.13) && loudest(e) < loudest(L) - 4) out = 1;
+      if (!out) continue; if (out === 2) { N.a = e.a; delete N.again; } else if (N && N.again && N.m === e.m && L.m !== e.m) delete N.again; else if (N && L.m === N.m) N.again = true; ev.splice(i, 1); i = Math.max(-1, i - 2); ends();
     }
     ev.forEach((e, i) => { e.b = i + 1 < ev.length ? ev[i + 1].a : n; let pk = -200; for (let j = e.a; j < Math.min(e.b, e.a + 0.14 * FPS); j++) pk = Math.max(pk, l[j]); e.loud = pk; });
     return ev;
@@ -210,12 +223,38 @@
     for (let i = 0; i < n; i++) { const t = t0 + i / FPS; while (k < dst.length - 2 && t >= dst[k + 1]) k++; const u = clamp(src[k] + (t - dst[k]) / (dst[k + 1] - dst[k]) * (src[k + 1] - src[k]), 0, p.len - 1), a = Math.floor(u), b = Math.min(p.len - 1, a + 1), f = u - a; midi[i] = p.midi[a] + (p.midi[b] - p.midi[a]) * f; rel[i] = p.rel[a] + (p.rel[b] - p.rel[a]) * f; }
     p.notes.forEach((e, i) => { e.a = clamp(Math.round((dst[i] - t0) * FPS), 0, n - 1); e.b = clamp(Math.round((dst[i + 1] - t0) * FPS), e.a + 1, n); }); return { t: t0, len: n, midi, rel, notes: p.notes, from: p.from, to: p.to };
   }
+  /* A hum is full of things nobody means: a shaky pitch, scoops into notes, a sagging end, a trembling loudness. A voice hides them, a violin does not.
+     So the instrument plays the tune the way its player would. It lands on each note, moves between notes at its own pace, and keeps only what was clearly meant:
+     long slides, and swings of more than about half a semitone. Players of the Indian instruments and the erhu live on slides, so they keep smaller ones too. */
+  const GLIDE = { violin: 0.055, viola: 0.06, cello: 0.065, doublebass: 0.07, erhu: 0.1, sarangi: 0.1, nadaswaram: 0.08, shehnai: 0.08, bansuri: 0.07, trombone: 0.085, choir: 0.08, veena: 0.06, sitar: 0.05, synthlead: 0.05 }, SLIDES = ['erhu', 'sarangi', 'nadaswaram', 'shehnai', 'bansuri', 'veena', 'sitar'];
+  function played(p, ev, inst, raw) {
+    const n = p.len, slides = SLIDES.includes(inst.id), pluck = inst.kind === 'pluck', G0 = GLIDE[inst.id] || 0.035, sm = smooth(p.pitch, 5), slow = smooth(raw, 14), m = new Float32Array(n), rel = new Float32Array(n), [lo, hi] = slides ? [0.2, 0.55] : [0.55, 1.2], ease = u => { const v = clamp(u, 0, 1); return v * v * (3 - 2 * v); };
+    const info = ev.map(e => { const L = e.b - e.a, mid = p.pitch.subarray(e.a + Math.floor(L * 0.2), Math.max(e.a + Math.floor(L * 0.2) + 1, e.b - Math.floor(L * 0.15))); return { c: pct(mid, 0.5), lev: pct(raw.subarray(e.a, e.b), 0.7), L }; });
+    let sum = 0, all = 0; info.forEach(q => { sum += q.lev * q.L; all += q.L; }); const even = sum / all;
+    ev.forEach((e, k) => {
+      const q = info[k], first = k === 0 || pluck, last = k === ev.length - 1, zoneA = (slides ? 0.05 : first ? 0.14 : 0.1) * FPS, zoneB = (slides ? 0.05 : last ? 0.17 : 0.1) * FPS, level = even + (q.lev - even) * 0.6; q.level = level;
+      for (let i = e.a; i < e.b; i++) {
+        const d = sm[i] - q.c, w = ease((i - e.a - zoneA) / 12) * ease((e.b - i - zoneB) / 12); m[i] = e.target + d * ease((Math.abs(d) - lo) / (hi - lo)) * w;
+        rel[i] = level + clamp((slow[i] - q.lev) * 0.45, -8, 2) + (q.L > 0.6 * FPS ? 0.9 * Math.sin(Math.PI * (i - e.a) / q.L) : 0);
+      }
+    });
+    for (let k = 1; k < ev.length; k++) {
+      const e = ev[k - 1], f = ev[k], at = f.a, gap = f.target - e.target, A = info[k - 1], B = info[k]; let dip = 0; { let low = 99; for (let i = Math.max(0, at - 14); i < Math.min(n, at + 14); i++) low = Math.min(low, raw[i]); dip = Math.min(A.lev, B.lev) - low; }
+      const cut = f.again || !gap ? 9 : dip > 5 ? 6 : Math.abs(gap) > 5 ? 3.5 : 1.5; for (let i = Math.max(0, at - 24); i < Math.min(n, at + 24); i++) rel[i] -= cut * Math.exp(-(((i - at + 2) / (cut > 5 ? 6 : 5)) ** 2));
+      if (!gap) continue; let l = at, r = at; const span = Math.abs(B.c - A.c) * 0.22; while (l > e.a + 4 && Math.abs(sm[l] - A.c) > span) l--; while (r < f.b - 4 && Math.abs(sm[r] - B.c) > span) r++;
+      const long = (r - l) / FPS > (slides ? 0.13 : 0.24) && dip < 5, T = long ? Math.min(r - l, 0.6 * FPS) : pluck ? 0 : G0 * FPS * (Math.abs(gap) > 5 ? 0.6 : 0.8 + 0.07 * Math.abs(gap)), mid = long ? (l + r) / 2 : at; if (T < 2) continue;
+      const a = Math.max(Math.round(mid - T / 2), Math.round((e.a + e.b) / 2)), b = Math.min(Math.round(mid + T / 2), Math.round((f.a + f.b) / 2)), y0 = m[Math.max(e.a, a - 1)], y1 = m[Math.min(f.b - 1, b)]; for (let i = a; i < b; i++) m[i] = y0 + (y1 - y0) * ease((i - a + 0.5) / (b - a));
+    }
+    return { m, rel: smooth(rel, 2), info };
+  }
   function shape(track, inst, o = {}) {
     const ph = phrases(track), off = tuningOffset(ph), fixed = inst.bend === false;
     const all = []; ph.forEach(p => { for (let i = 0; i < p.len; i += 4) all.push(p.pitch[i]); });
     const med = pct(all, 0.5), [lo, hi] = inst.range, centre = inst.centre || (lo + hi) / 2;
     let shift = all.length ? 12 * Math.round((centre - med) / 12) : 0; shift += 12 * (o.octave || 0);
-    const strength = clamp(o.correct || 0, 0, 1), scale = SCALES[o.scale] || SCALES.chromatic, key = o.key || 0, expr = clamp(o.expression || 0, 0, 1);
+    // a melody that would sit at the very top of the instrument sounds shrill, so it goes down an octave when there is room
+    if (all.length && !(o.octave > 0) && pct(all, 0.93) + shift > Math.max(lo + 0.76 * (hi - lo), centre + 9) && med + shift - 12 >= centre - 9 && pct(all, 0.07) + shift - 12 >= lo - 0.5) shift -= 12;
+    const strength = clamp(o.correct || 0, 0, 1), skill = clamp(strength / 0.5, 0, 1), scale = SCALES[o.scale] || SCALES.chromatic, key = o.key || 0, expr = clamp(o.expression || 0, 0, 1);
     const fold = m => { while (m > hi + 0.5) m -= 12; while (m < lo - 0.5) m += 12; return m; };
     const snap = m => snapTo(m, scale, key);
     const refs = []; ph.forEach(p => { for (let i = 0; i < p.len; i += 2) refs.push(p.loud[i]); }); const ref = pct(refs, 0.93);
@@ -224,27 +263,28 @@
       const ev = notesOf(p, off), n = p.len, m = new Float32Array(n), rel = new Float32Array(n);
       for (let i = 0; i < n; i++) rel[i] = clamp(p.loud[i] - ref, -40, 6);
       if (fixed || strength > 0) for (const e of ev) e.target = (strength > 0 || !fixed) ? snap(e.m) : e.m;
+      const pl = skill > 0 ? played(p, ev, inst, rel) : null; if (pl) for (let i = 0; i < n; i++) rel[i] += (pl.rel[i] - rel[i]) * skill;
       if (fixed) for (const e of ev) for (let i = e.a; i < e.b; i++) m[i] = e.target;
       else {
         m.set(p.pitch);
         if (strength > 0) {
           const cor = new Float32Array(n), tgt = new Float32Array(n); for (const e of ev) { const mid = []; const a = e.a + Math.floor((e.b - e.a) * 0.2), b = e.b - Math.floor((e.b - e.a) * 0.15); for (let i = a; i < b; i++) mid.push(p.pitch[i]); const c = pct(mid, 0.5); for (let i = e.a; i < e.b; i++) { cor[i] = (e.target - c) * Math.min(1, strength / 0.75); tgt[i] = e.target; } }
-          const cs = smooth(cor, 7); for (let i = 0; i < n; i++) m[i] += cs[i];
+          const cs = smooth(cor, 7); for (let i = 0; i < n; i++) { m[i] += cs[i]; m[i] += (pl.m[i] - m[i]) * skill; }
           if (strength > 0.75) { const h = (strength - 0.75) / 0.25, ts = smooth(tgt, 2); for (let i = 0; i < n; i++) m[i] += (ts[i] - m[i]) * h; }   // the last quarter of the dial is the hard, robotic tune
         }
         if (expr > 0 && inst.vibrato !== 0) {                               // vibrato on held notes that have none of their own, and soft scoops in
-          const depth = (inst.vibrato || 0.22) * expr, slow = smooth(m, 16); let phs = 0, env = 0;
+          const depth = (inst.vibrato || 0.22) * Math.min(1.25, expr * 2.4), slow = smooth(m, 16); let phs = 0, env = 0;
           for (const e of ev) {
             let v = 0; for (let i = e.a; i < e.b; i++) v += (m[i] - slow[i]) ** 2; const own = Math.sqrt(v / (e.b - e.a)), need = clamp(1 - own / 0.16, 0, 1), rate = 5.1 + rand() * 0.7; env = 0;
-            for (let i = e.a; i < e.b; i++) { const st = Math.abs(slow[Math.min(n - 1, i + 8)] - slow[Math.max(0, i - 8)]) < 0.35, late = i - e.a > 0.22 * FPS, goal = st && late ? need : 0; env += (goal - env) * 0.018; phs += TAU * rate / FPS; m[i] += depth * env * Math.sin(phs); rel[i] += 1.4 * expr * env * Math.sin(phs + 0.6); }
+            for (let i = e.a; i < e.b; i++) { const st = Math.abs(slow[Math.min(n - 1, i + 8)] - slow[Math.max(0, i - 8)]) < 0.35, late = i - e.a > 0.2 * FPS && e.b - i > 0.05 * FPS, goal = st && late ? need : 0; env += (goal - env) * 0.022; phs += TAU * rate * (1 + 0.05 * Math.sin(i * 0.011 + rate * 9)) / FPS; m[i] += depth * env * Math.sin(phs); rel[i] += 2.4 * Math.min(0.5, expr) * env * Math.sin(phs + 0.6); }
           }
-          const sc = Math.round(0.09 * FPS); for (let i = 0; i < Math.min(sc, n); i++) m[i] -= 0.9 * expr * (1 - i / sc) ** 2;
+          const sc = Math.round(0.09 * FPS); for (let i = 0; i < Math.min(sc, n); i++) m[i] -= 0.9 * expr * (1 - 0.5 * skill) * (1 - i / sc) ** 2;
         }
       }
       let mean = 0; for (let i = 0; i < n; i++) mean += m[i]; mean /= n;    // keep every phrase inside the instrument's real range
       let sh = shift; const f = fold(mean + sh) - mean - sh; sh += Math.round(f / 12) * 12; for (let i = 0; i < n; i++) m[i] += sh;
       if (o.harmony) { const hs = SCALES[o.harmonyScale] || (scale.length === 12 ? SCALES.major : scale), add = new Float32Array(n); for (const e of ev) { const at = snapTo(e.target !== undefined ? e.target : e.m + off, hs, key); e.add = stepBy(at, o.harmony, hs, key) - at; for (let i = e.a; i < e.b; i++) add[i] = e.add; } const as = fixed ? add : smooth(add, 5); for (let i = 0; i < n; i++) m[i] += as[i]; }
-      for (const e of ev) { e.midi = (e.target !== undefined && (fixed || strength > 0) ? e.target : e.m + off) + sh + (e.add || 0); e.rel = clamp(e.loud - ref, -30, 6); }
+      for (const e of ev) { e.midi = (e.target !== undefined && (fixed || strength > 0) ? e.target : e.m + off) + sh + (e.add || 0); e.rel = clamp(e.loud - ref, -30, 6); if (pl) e.rel += (pl.info[ev.indexOf(e)].level - e.rel) * skill; }
       return warp({ t: p.a / FPS, len: n, midi: m, rel, notes: ev }, o);
     });
     return { phrases: out, shift, tuning: off, duration: track.duration };
@@ -329,6 +369,10 @@
   /* ---------- rendering ---------- */
   const aW = f => { const f2 = f * f; return 1.2589 * (148693636 * f2 * f2) / ((f2 + 424.36) * Math.sqrt((f2 + 11599.29) * (f2 + 544496.41)) * (f2 + 148693636)); };
 
+  /* The recordings were made with the microphone right at the instrument, where a bow or a reed is much sharper than from a seat in the room.
+     This is how much softer each one is a few steps back, in decibels around 3 kHz, where ears are most sensitive. */
+  const SEAT = { violin: 6, viola: 3.5, cello: 2.5, erhu: 4, sarangi: 3, nadaswaram: 5, shehnai: 6, harmonica: 6.5, bagpipe: 5.5, oboe: 2.5, trumpet: 3, sopranosax: 2.5, altosax: 2, tenorsax: 2, accordion: 3, harmonium: 3, organ: 2, flute: 1.5, recorder: 1.5, choir: 1.5, synthlead: 2.5, squarelead: 2 };
+  const seat = (f, d) => { const o = Math.log2(f / 3300), u = clamp((f - 4200) / 6000, 0, 1); return -d * Math.max(Math.exp(-o * o / 0.9), 0.95 * u * (2 - u)); };
   function renderSustain(inst, perf, total) {
     const HOP = 256, out = new Float32Array(total), CN = Math.ceil(total / HOP) + 2, KM = 96;
     const A = new Float32Array(CN * KM), F0 = new Float32Array(CN), NZ = new Float32Array(CN * NB);
@@ -345,6 +389,7 @@
       for (let b = 0; b < NB; b++) Bv[b] += w * (UNQ[n.B[i * NB + b]] * (1 - fr) + UNQ[n.B[j * NB + b]] * fr);
     };
     const near = (ns, m) => { let i = 0; while (i < ns.length - 1 && ns[i + 1].midi <= m) i++; const a = ns[i], b = ns[Math.min(ns.length - 1, i + 1)]; return [a, b, a === b ? 0 : clamp((m - a.midi) / (b.midi - a.midi), 0, 1)]; };
+    const away = SEAT[inst.id] || 0, far = new Float32Array(400), farB = new Float32Array(NB).fill(1); for (let i = 0; i < 400; i++) far[i] = db2a(seat(Math.max(30, i * 50), away)); for (let b = 0; b < NB; b++) farB[b] = db2a(seat(Math.sqrt(bandHz[b] * bandHz[b + 1]), away) * 1.25);
     const REL = inst.release || 0.09, noiseAmt = inst.noise === undefined ? 1 : inst.noise;
     for (const p of perf.phrases) {
       const c0 = Math.max(0, Math.floor(p.t * SR / HOP)), dur = p.len / FPS, c1 = Math.min(CN - 1, Math.ceil((p.t + dur + REL * 2.5) * SR / HOP));
@@ -353,12 +398,13 @@
         const t = c * HOP / SR - p.t, fi = clamp(t * FPS, 0, p.len - 1), i = Math.floor(fi), j = Math.min(p.len - 1, i + 1), fr = fi - i;
         let m = p.midi[i] + (p.midi[j] - p.midi[i]) * fr, rel = p.rel[i] + (p.rel[j] - p.rel[i]) * fr;
         while (ni + 1 < p.notes.length && p.notes[ni + 1].a / FPS <= t) { ni++; if (p.notes[ni].again || inst.bend === false) pos = Math.min(pos, 3); }
-        const dyn = clamp(0.92 + rel / 26, 0, 1); let li = 0; while (li < layers.length - 1 && layers[li + 1].d <= dyn) li++; const L0 = layers[li], L1 = layers[Math.min(layers.length - 1, li + 1)], lw = L0 === L1 ? 0 : clamp((dyn - L0.d) / (L1.d - L0.d), 0, 1);
+        const dyn = clamp(0.66 + rel / 28, 0, 1); let li = 0; while (li < layers.length - 1 && layers[li + 1].d <= dyn) li++; const L0 = layers[li], L1 = layers[Math.min(layers.length - 1, li + 1)], lw = L0 === L1 ? 0 : clamp((dyn - L0.d) / (L1.d - L0.d), 0, 1);
         const [a, b, w] = near(L0.notes, m), [a2, b2, w2] = near(L1.notes, m), f0 = hz(m), nn = Math.min(a.n, b.n, a2.n, b2.n), at = Math.min(a.atk, nn - 8);
         Hv.fill(0); Bv.fill(0); const q = clamp(pos, 0, nn - 1.001);
         mix(a, q, (1 - w) * (1 - lw), f0); mix(b, q, w * (1 - lw), f0); mix(a2, q, (1 - w2) * lw, f0); mix(b2, q, w2 * lw, f0);
         const g = w < 0.5 ? a : b, qi = Math.floor(q); micro += (g.a[Math.min(g.n - 1, qi)] / 10 - micro) * 0.5;
         pos += dir * HOP / SR / DT; if (pos >= nn - 1.01) { dir = -1; pos = nn - 1.02; } else if (dir < 0 && pos <= at + 2) dir = 1; else if (pos > at + 12 && rand() < 0.006) dir = -dir;
+        if (away) { for (let k = 1; k <= KM && k * f0 < 17500; k++) { const u = k * f0 / 50, a3 = Math.floor(u); Hv[k - 1] *= far[a3] + (far[a3 + 1] - far[a3]) * (u - a3); } for (let b3 = 0; b3 < NB; b3++) Bv[b3] *= farB[b3]; }
         // equal loudness from note to note, so the voice alone sets the level
         let lw2 = 0; for (let k = 1; k <= KM && k * f0 < 17500; k++) { const v = Hv[k - 1] * aW(k * f0); lw2 += v * v; } const norm = 0.16 / Math.sqrt(lw2 + 1e-9);
         let gain = norm * db2a(rel * 0.82 + micro * 0.7); const attack = clamp(t / (inst.attack || 0.012), 0, 1), tail = t > dur ? Math.exp(-(t - dur) / REL * 2.6) : 1; gain *= attack * attack * (3 - 2 * attack) * tail; if (c === c1) gain = 0;
@@ -395,7 +441,7 @@
     const S = inst.samples, evs = [];
     for (const p of perf.phrases) p.notes.forEach((e, i) => evs.push({ p, e, t: p.t + e.a / FPS, end: p.t + e.b / FPS, last: i === p.notes.length - 1 }));
     const layers = [...new Set(S.map(s => s.dyn))].sort((a, b) => a - b);
-    evs.forEach((v, i) => { const m0 = v.e.midi, dyn = clamp(0.95 + v.e.rel / 26, 0, 1), layer = layers.reduce((a, b) => Math.abs(b - dyn) < Math.abs(a - dyn) ? b : a), pool = S.filter(s => s.dyn === layer), gap = Math.min(...pool.map(s => Math.abs(s.midi - m0))), alike = pool.filter(s => Math.abs(s.midi - m0) < gap + 0.3); v.s = S.indexOf(alike[i % alike.length]); });   // take turns, so repeats differ
+    evs.forEach((v, i) => { const m0 = v.e.midi, dyn = clamp(0.8 + v.e.rel / 28, 0, 1), layer = layers.reduce((a, b) => Math.abs(b - dyn) < Math.abs(a - dyn) ? b : a), pool = S.filter(s => s.dyn === layer), gap = Math.min(...pool.map(s => Math.abs(s.midi - m0))), alike = pool.filter(s => Math.abs(s.midi - m0) < gap + 0.3); v.s = S.indexOf(alike[i % alike.length]); });   // take turns, so repeats differ
     return evs;
   }
   function renderPluck(inst, perf, total) {

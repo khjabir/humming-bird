@@ -21,7 +21,7 @@
 
 ## What it does
 
-- **Hum or sing into any instrument.** Slides, vibrato, loudness and gamakas carry over. 63 instruments: nadaswaram, sitar, veena, bansuri, sarangi, shehnai, harmonium, strings, winds, brass, guitars, keys, mallets, choir and synths.
+- **Hum or sing into any instrument.** It plays your tune the way a musician would: on the note, with its own vibrato, in the shape of your phrasing. Slides and gamakas carry over, the shake in an untrained voice does not. Want every wobble? Move the dial to “As I sang it”. 63 instruments: nadaswaram, sitar, veena, bansuri, sarangi, shehnai, harmonium, strings, winds, brass, guitars, keys, mallets, choir and synths.
 - **16 ready-made styles, each in several versions.** Lo-fi, jazz café, calm, house, festival, future bass, trap, dubstep, drum and bass, phonk, eighties, reggaeton, desi dance, live band, film score and devotional. One tap adds a band in your tune’s key, close to your speed. “Another version” swaps the players and chords.
 - **Start with a band.** No tune yet? Tap a style on the first page and hum over it. If you sing along, the band keeps its speed, and its key and chords too when your tune fits them.
 - **Make it a full song.** One tap arranges a short tune into intro, build-up, drop, break and drop, with the rises and booms in place. One tap goes back.
@@ -95,7 +95,9 @@ your voice ─▶ pitch and loudness, 200 times a second
 | Your own voice | Your recording moved onto pitch in tiny overlapping grains, so vowels keep their shape. |
 | Drums | Real recordings with several loudness levels. |
 
-Measured on the test singers: pitch follows the voice within 5 cents (a twentieth of a semitone) on every sustained instrument. Auto-tune brings a take that was 27 cents off to 3 cents at its natural setting and 1 cent at “robot”.
+**Playing, not copying.** Everyday hums from 24 different people were used to tune this ([Hums and Whistles](https://github.com/MLEndDatasets/HumsAndWhistles) dataset, for testing only, nothing from it is included). Copied exactly, a violin was more than a third of a semitone off its note 34% of the time. Played, it is under 5%, which is the time spent moving between notes. One syllable makes one note, and bright instruments are softened to how they sound from a seat in the room.
+
+Your own voice is handled separately. Auto-tune brings a take that was 27 cents off to 3 cents at its natural setting and 1 cent at “robot”.
 
 ### Sound quality
 
