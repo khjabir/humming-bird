@@ -103,6 +103,7 @@ No framework and no build step: HTML, CSS and JavaScript modules.
 | Sound engine | Own JavaScript, no dependencies: YIN pitch detection with a Viterbi path, additive resynthesis, PSOLA voice tuning |
 | Studio | Web Audio, AudioWorklet, Web Workers, Canvas, IndexedDB |
 | Website | Canvas and CSS, [Lenis](https://github.com/darkroomengineering/lenis) for smooth scrolling |
+| The 3D bird | Own WebGL 2 renderer, 10 KB, no library or model file |
 | Offline | Service worker and web app manifest |
 | Phone apps | [Capacitor](https://capacitorjs.com) 9 |
 | Typeface | [Anek Latin](https://github.com/EkType/Anek) by Ek Type |
@@ -121,6 +122,16 @@ docs/              pictures for this page
 ```
 
 `npm test` checks the engine and every instrument (needs [ffmpeg](https://ffmpeg.org)). `python3 tools/brand.py` redraws the logo in every size.
+
+## The bird
+
+![The hummingbird in 3D, with sound rippling through its wings](docs/bird-3d.webp)
+
+The logo and the flying bird are the same bird. Its emerald body, ruby throat and wings that run from green to blue to violet come from the way real hummingbird feathers change colour in the light. In 3D they do shift as it turns.
+
+- `tools/brand.py` holds the flat logo, plus a simpler version for tiny sizes, and makes every icon, splash screen and wordmark from it.
+- `public/shared/bird.js` builds the 3D bird from the same feathers when the page opens. Its wings beat faster and light up with ripples of sound as the music or your voice gets louder, and it turns, leans and banks as it flies.
+- All birds on a page share one small renderer that rests when none is visible. Devices without 3D, or with it switched off, get the flat bird. “Reduce motion” is respected.
 
 ## Privacy
 

@@ -35,7 +35,7 @@ Thank you to everyone here for sharing their playing.
 | [Capacitor](https://github.com/ionic-team/capacitor) | MIT |
 | [Anek Latin](https://github.com/EkType/Anek), Ek Type | SIL Open Font License 1.1 |
 
-The logo, icons and hummingbird were drawn for this project. The demo song is “Row, Row, Row Your Boat”, a traditional tune.
+The logo, the icons and the 3D hummingbird were made for this project. The demo song is “Row, Row, Row Your Boat”, a traditional tune.
 
 ## Looked at and left out
 
