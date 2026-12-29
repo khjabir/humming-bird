@@ -1,5 +1,5 @@
 /* Offline support. The studio is saved on the first visit; each sound is saved the first time it is used. */
-const APP = 'hb-app-3', SOUNDS = 'hb-sounds-1';
+const APP = 'hb-app-4', SOUNDS = 'hb-sounds-1';
 const CORE = ['studio/', 'studio/studio.css', 'studio/js/app.js', 'studio/js/db.js', 'studio/js/engine.js', 'studio/js/panels.js', 'studio/js/player.js', 'studio/js/record.js', 'studio/js/recorder.js', 'studio/js/share.js', 'studio/js/song.js', 'studio/js/tap-worklet.js', 'studio/js/timeline.js', 'studio/js/ui.js', 'shared/base.css', 'shared/bird.js', 'shared/catalog.js', 'engine/engine.js', 'engine/worker.js', 'fonts/anek-latin.woff2', 'brand/icon.svg', 'brand/favicon.svg', 'manifest.webmanifest', 'sounds/violin.hum'];
 self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== APP && k !== SOUNDS).map(k => caches.delete(k)))).then(() => self.clients.claim())));

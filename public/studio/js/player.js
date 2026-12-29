@@ -1,12 +1,12 @@
 /* The mixer and transport. Volume, pan, tone and room are live audio nodes, so they never need a new render. */
 /* global Engine */
 import { song, len, spb, stems, onStem, every } from './song.js';
-let ac, live, ir; const listeners = new Set();
+let ac, live; const rooms = new Map(); const listeners = new Set();
 export const transport = { playing: false, loop: true, pos: 0, on: f => listeners.add(f) };
 const tell = () => listeners.forEach(f => f());
 export function context() { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); } return ac; }
 export async function wake(mode) { const c = context(); try { if (navigator.audioSession) navigator.audioSession.type = mode || 'playback'; } catch { /* older Safari */ } if (c.state !== 'running') await Promise.race([c.resume(), new Promise(ok => setTimeout(ok, 900))]).catch(() => {}); return c; }
-const impulse = c => { if (!ir) ir = Engine.roomIR(44100); const b = c.createBuffer(2, ir[0].length, 44100); ir.forEach((x, i) => b.copyToChannel(x, i)); return b; };
+const impulse = c => { const r = c.sampleRate; if (!rooms.has(r)) rooms.set(r, Engine.roomIR(r)); const ir = rooms.get(r), b = c.createBuffer(2, ir[0].length, r); ir.forEach((x, i) => b.copyToChannel(x, i)); return b; };
 
 /* one graph for listening and for exporting, so the file sounds like the app */
 export function graph(c, out) {
@@ -36,7 +36,8 @@ export function place(g, t, at, from, end, fade = 0.004) {
 let end = 0, passes = [], timer = 0;
 const kill = (x, t = 0.02) => { const n = ac.currentTime; try { x.e.gain.cancelScheduledValues(n); x.e.gain.setTargetAtTime(0, n, t / 3); x.s.stop(n + t + 0.01); } catch { /* already done */ } };
 function pass(at, start) { const p = { at, start, end, nodes: new Map() }; for (const t of song.now.tracks) if (!t.recording) p.nodes.set(t.id, place(live, t, at, start, end)); passes.push(p); }
-export async function play(at = transport.pos, o = {}) {
+export async function play(at, o) { try { await begin(at, o); } catch (e) { console.error(e); stop(); if (transport.failed) transport.failed(e); } }
+async function begin(at = transport.pos, o = {}) {
   await wake(o.mode); if (!live) live = graph(ac); stop(true); mix(); end = o.end || len(); if (!end) return; if (at >= end - 0.05) at = 0; transport.playing = true; transport.once = o.once; pass((o.when || ac.currentTime + 0.06) - at, at); clearInterval(timer);
   timer = setInterval(() => { const n = ac.currentTime, p = passes[passes.length - 1]; if (transport.loop && !transport.once) { if (p.at + p.end - n < 0.35) { end = len() || end; pass(p.at + p.end, 0); } } else if (!o.hold && n > p.at + p.end + 0.6) { stop(); transport.pos = 0; tell(); } passes = passes.filter((q, i) => i === passes.length - 1 || q.at + q.end + 4 > n); }, 60); tell();
 }

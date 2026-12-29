@@ -60,6 +60,7 @@ function buildRoom() {
 }
 function pick(id, tab) { TL.select(id); if (id) Panel.open(id, typeof tab === 'string' ? tab : undefined); else Panel.close(); }
 const doUndo = () => { if (undoIt()) toast('Undone'); };
+transport.failed = () => toast('The sound didn’t start. Reload the page and try again.');
 async function toggleplay() { wantPlay = null; if (transport.playing) { stop(); return; } await wake(); play(); }
 onSong(w => { if (!song.now || room.hidden) return; if (w === 'busy') return TL.busy(); if (w === 'stem') { TL.busy(); TL.paint(); clock(); if (wantPlay) { const st = stems.get(wantPlay.id); if (st && !st.busy && st.buffer) { const at = wantPlay.at; wantPlay = null; play(at); } } return; } if (w === 'storage') return toast('This device is out of space for songs'); if (w === 'length') return TL.build(); mix(); sync(); if (w === 'value') { TL.paint(); return; } TL.build(); Panel.update(); });
 onStem(() => TL.paint());

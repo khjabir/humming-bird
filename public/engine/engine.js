@@ -415,9 +415,11 @@
     return out;
   }
 
-  /* a small wooden room, as an impulse for the mixer */
-  function roomIR(sr = SR, secs = 1.5) {
-    const len = Math.round(secs * sr); let sd = 1234; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647 * 2 - 1;
+  /* a small wooden room, as an impulse for the mixer. Browsers only accept one at the exact rate the computer plays sound at,
+     so it is made once at our own rate and converted. The gain keeps the room equally loud at every rate. */
+  function roomIR(rate = SR, secs = 1.5) {
+    if (rate !== SR) return roomIR(SR, secs).map(h => resample(h, SR, rate).map(v => v * SR / rate));
+    const sr = SR, len = Math.round(secs * sr); let sd = 1234; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647 * 2 - 1;
     return [0, 1].map(ch => { const h = new Float32Array(len); let lp = 0; for (let i = 0; i < len; i++) { const t = i / sr, c = 0.25 + 0.6 * Math.min(1, t / 0.8); lp += (rnd() - lp) * (1 - c); if (t > 0.011) h[i] = lp * Math.exp(-t * 6.9 / secs * 1.1) * Math.min(1, (t - 0.011) / 0.02); } for (const [ms, g] of [[13, .5], [19, .42], [27, .36], [37, .3], [49, .22]]) h[Math.round((ms + ch * 2.3) / 1000 * sr)] += g * (ch ? 1 : 0.92); let e = 0; for (const v of h) e += v * v; e = 1 / Math.sqrt(e); return h.map(v => v * e); });
   }
   /* same loudness for every stem, so volume faders start from a fair place */
