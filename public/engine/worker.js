@@ -1,7 +1,7 @@
 /* Runs the sound engine away from the page, so the screen never stutters.
    Holds a few instruments at a time and only decodes the recordings a melody really uses. */
-/* global Engine */
-importScripts('engine.js');
+/* global Engine, Club, lamejs */
+importScripts('engine.js', 'club.js');
 const E = Engine, insts = new Map(), tracks = new Map(), waiting = new Map(), LIMIT = 40e6;
 let askId = 0, queue = Promise.resolve();
 const ask = (what, body, transfer = []) => new Promise((ok, no) => { const id = ++askId; waiting.set(id, { ok, no }); postMessage({ ask: id, what, ...body }, transfer); });
@@ -10,13 +10,15 @@ const sizeOf = m => (m.size || 0) + [...(m.samples || []), ...(m.lanes || []).fl
 function trim(keep) { let sum = 0; for (const m of insts.values()) sum += sizeOf(m); for (const [id, m] of insts) { if (sum <= LIMIT) break; if (id === keep) continue; sum -= sizeOf(m); insts.delete(id); } }
 async function get(id) {
   if (insts.has(id)) { const m = insts.get(id); insts.delete(id); insts.set(id, m); return m; }     // most recent last
-  let m; if (id.startsWith('mine-')) { m = await ask('instrument', { id }); if (!m) throw new Error('gone'); }
+  if (Club.SYNTHS.includes(id)) return Club.instrument(id); let m; if (Club.KITS.includes(id)) m = Club.kit(id); else if (id.startsWith('mine-')) { m = await ask('instrument', { id }); if (!m) throw new Error('gone'); }
   else { let b; try { const r = await fetch('../sounds/' + id + '.hum'); if (!r.ok) throw 0; b = await r.arrayBuffer(); } catch { b = await ask('file', { id }); }     // some phone web views only let the page itself read files
     m = E.open(b); m.size = b.byteLength; }
   insts.set(id, m); return m;
 }
 async function decode(list, fill) { await Promise.all(list.filter(s => !s.data).map(async s => { const b = s.bytes.slice(); const r = await ask('decode', { bytes: b.buffer }, [b.buffer]); fill(r.data, r.sr, s); })); }
 
+/* finish a part: duck it to the beat if asked, then convert it to the rate it will be played at */
+const out = (r, d, ring) => { const ch = d.pump ? E.pump(r.channels, r.sr, d.beat, d.pump, d.beatAt || 0) : r.channels, to = d.rate || r.sr; return { sr: to, channels: E.rate(ch, r.sr, to, ring) }; };
 /* what the timeline needs to draw */
 const viewOf = perf => perf.phrases.map(p => { const n = Math.ceil(p.len / 4), m = new Float32Array(n), r = new Float32Array(n); for (let i = 0; i < n; i++) { m[i] = p.midi[i * 4]; r[i] = p.rel[i * 4]; } return { t: p.t, len: p.len / E.FPS, midi: m, rel: r }; });
 const cutTrack = (t, a, b) => { if (!a && !b) return t; const m = Float32Array.from(t.midi), d = Float32Array.from(t.db), i0 = Math.round((a || 0) * E.FPS), i1 = b ? Math.round(b * E.FPS) : t.n; for (let i = 0; i < t.n; i++) if (i < i0 || i >= i1) { m[i] = NaN; d[i] = -100; } return { ...t, midi: m, db: d }; };
@@ -29,26 +31,34 @@ const ops = {
   },
   async put({ take, track }) { tracks.set(take, track); return true; },
   async drop({ take }) { tracks.delete(take); return true; },
-  async tune({ take, inst, opts, from, to }) {
+  async tune(d) {
+    const { take, inst, opts, from, to } = d;
     if (!tracks.has(take)) { const t = await ask('track', { take }); if (!t) throw new Error('gone'); tracks.set(take, t); }
     const t = cutTrack(tracks.get(take), from, to); let r;
     if (inst === 'voice') { const p = await ask('pcm', { take }), a = Math.round((from || 0) * p.sr), b = to ? Math.round(to * p.sr) : p.pcm.length, x = new Float32Array(p.pcm.length); for (let i = Math.max(0, a); i < b && i < x.length; i++) x[i] = p.pcm[i] / 32768; r = E.renderVoice(x, p.sr, t, opts); }
-    else { const m = await get(inst), perf = E.shape(t, m, opts); if (!perf.phrases.length) return { empty: true }; if (m.kind === 'pluck') await decode([...new Set(E.plan(m, perf).map(v => m.samples[v.s]))], E.sample); r = E.render(t, m, { perf }); trim(inst); }
-    return { sr: r.sr, channels: r.channels, view: viewOf(r.perf), notes: E.notesFrom(r.perf) };
+    else { const m = await get(inst), perf = E.shape(t, m, opts); m.beat = d.beat; if (!perf.phrases.length) return { empty: true }; if (m.kind === 'pluck') await decode([...new Set(E.plan(m, perf).map(v => m.samples[v.s]))], E.sample); r = E.render(t, m, { perf }); trim(inst); }
+    return { ...out(r, d), view: viewOf(r.perf), notes: E.notesFrom(r.perf) };
   },
-  async parts({ inst, lanes, secs }) {                       // chords and bass
-    const m = await get(inst), used = lanes.filter(l => l.length); if (!used.length) return { empty: true };
+  async parts(d) {                                           // chords and bass
+    const { inst, lanes, secs } = d, m = await get(inst), used = lanes.filter(l => l.length); if (!used.length) return { empty: true };
     const R = m.range, fit = l => l.map(n => { let q = n.midi; while (q < R[0]) q += 12; while (q > R[1]) q -= 12; return { ...n, midi: q }; }), L = used.map(fit);
     if (m.kind === 'pluck') { const need = new Set(); for (const l of L) E.plan(m, { phrases: l.map(n => ({ t: n.t, len: 200, notes: [{ a: 0, b: 200, m: n.midi, midi: n.midi, rel: n.vel }] })) }).forEach(v => need.add(m.samples[v.s])); await decode([...need], E.sample); }
-    const r = E.renderNotes(m, L, secs); trim(inst); return { sr: r.sr, channels: r.channels };
+    m.beat = d.beat; const r = E.renderNotes(m, L, secs); trim(inst); return out(r, d);
   },
-  async beat({ kit, hits, secs }) {
-    const m = await get(kit), names = new Set(hits.map(h => h.lane)); await decode(m.lanes.filter(l => names.has(l.id) || names.has(l.as)).flatMap(l => l.hits), E.hit); const r = E.renderHits(m, hits, secs); trim(kit); return { sr: r.sr, channels: r.channels };
+  async beat(d) {
+    const { kit, hits, secs } = d, m = await get(kit), names = new Set(hits.map(h => h.lane)); await decode(Club.KITS.includes(kit) ? [] : m.lanes.filter(l => names.has(l.id) || names.has(l.as)).flatMap(l => l.hits), E.hit); const r = E.renderHits(m, hits, secs); trim(kit); return out(r, d, true);
   },
+  async bit(d) { return out(Club.bit(d.bit, d), { rate: d.rate }); },          // one drop, rise or fill
+  async convert({ channels, sr, rate }) { return { sr: rate, channels: E.rate(channels, sr, rate) }; },
   async kit({ kit }) { const m = await get(kit); return m.lanes.map(l => ({ id: l.id, name: l.name, as: l.as })); },
   async beatbox({ pcm, sr }) { return E.beatbox(Float32Array.from(pcm, v => v / 32768), sr); },
   async learn({ data, sr, as, name }) { const r = E.learn(data, sr, { id: as, name }); return r; },
-  async wav({ channels, sr }) { return E.wav(channels, sr); }
+  async wav({ channels, sr, bits }) { return E.wav(channels, sr, bits); },
+  async mp3({ channels, sr }) {
+    if (typeof lamejs === 'undefined') importScripts('../vendor/lame.min.js'); const enc = new lamejs.Mp3Encoder(2, sr, 320), n = channels[0].length, parts = [], N = 1152, q = channels.map(() => new Int16Array(N)); let size = 0;
+    for (let i = 0; i < n; i += N) { const m = Math.min(N, n - i); q.forEach((y, k) => { const x = channels[k]; for (let j = 0; j < m; j++) y[j] = Math.max(-32768, Math.min(32767, Math.round(x[i + j] * 32767 + Math.random() - Math.random()))); }); const b = enc.encodeBuffer(q[0].subarray(0, m), q[1].subarray(0, m)); if (b.length) { parts.push(new Uint8Array(b)); size += b.length; } }
+    const e = enc.flush(); if (e.length) { parts.push(new Uint8Array(e)); size += e.length; } const u = new Uint8Array(size); let o = 0; for (const p of parts) { u.set(p, o); o += p.length; } return u.buffer;
+  }
 };
 onmessage = e => {
   const d = e.data; if (d.reply) { const w = waiting.get(d.reply); waiting.delete(d.reply); if (d.error) w.no(new Error(d.error)); else w.ok(d.value); return; }

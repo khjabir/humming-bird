@@ -26,12 +26,14 @@ Thank you to everyone here for sharing their playing.
 | Studio drums | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | CC0 | Four microphones mixed to one |
 | Tabla | [Tabla strokes](https://zenodo.org/records/4327350), Subodh Deolekar | CC BY 4.0 | Trimmed |
 | Synth lead, square lead, warm pad, synth bass | Made for Humming Bird | MIT | |
+| Club drums, trap drums, super saws, synth pluck, air pad, cowbell synth, 808, wobble and growl bass, and every drop and effect | Made for Humming Bird in `public/engine/club.js`, without recordings | MIT | |
 
 ## Software and type
 
 | | Licence |
 |---|---|
 | [Lenis](https://github.com/darkroomengineering/lenis) smooth scroll | MIT |
+| [LAME](https://lame.sourceforge.net) MP3 encoder, in its JavaScript form [lamejs](https://github.com/zhuker/lamejs) (`@breezystack/lamejs` 1.2.7, unchanged) | LGPL 3.0 |
 | [Capacitor](https://github.com/ionic-team/capacitor) | MIT |
 | [Anek Latin](https://github.com/EkType/Anek), Ek Type | SIL Open Font License 1.1 |
 
@@ -42,6 +44,7 @@ The logo, the icons and the 3D hummingbird were made for this project. The demo 
 | Source | Why |
 |---|---|
 | “Public domain” uploads of famous artists on Internet Archive | The uploaders very likely do not own the rights |
+| NCS (NoCopyrightSounds) tracks | Free for creators’ videos and streams, but [its policy](https://ncs.io/usage-policy) does not allow releasing, selling or changing the music |
 | YouTube videos | Free to watch is not free to reuse, and its terms do not allow downloading |
 | Mridangam stroke dataset, Saraga and Carnatic Varnam datasets | Non-commercial licences |
 | Freesound | Its site rules do not allow automated access. You can look there yourself for CC0 or Attribution sounds and add them with **Add an instrument** |

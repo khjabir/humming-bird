@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center"><b>Hum a tune. Hear the band.</b><br>Turn your voice into 56 real instruments, stack your tunes, add a beat and chords, and finish a song.<br>Free, open source, and everything happens on your device.</p>
+<p align="center"><b>Hum a tune. Hear the band.</b><br>Turn your voice into 63 instruments, pick a style, add a drop and finish a song. No music background needed.<br>Free, open source, and everything happens on your device.</p>
 
 ![The website: a hummingbird flying along a melody](docs/website.webp)
 
@@ -13,21 +13,28 @@
 |---|---|---|
 | ![The bird follows your pitch while you hum](docs/studio-record.webp) | ![Instruments grouped by family](docs/studio-sound.webp) | ![Auto-tune and harmonies](docs/studio-tune.webp) |
 
-![The studio on a computer](docs/studio-desktop.webp)
+| Pick a style | Drops and effects | Save |
+|---|---|---|
+| ![Twelve ready-made styles](docs/studio-styles.webp) | ![Rises, booms, fills and sparkles](docs/studio-drops.webp) | ![Four sound qualities](docs/studio-save.webp) |
+
+![A short hum, arranged into a full song](docs/studio-desktop.webp)
 
 ## What it does
 
-- **Hum or sing into any instrument.** Slides, vibrato, loudness and gamakas carry over. 56 instruments: nadaswaram, sitar, veena, bansuri, sarangi, shehnai, harmonium, strings, winds, brass, guitars, keys, mallets, choir and synths.
+- **Hum or sing into any instrument.** Slides, vibrato, loudness and gamakas carry over. 63 instruments: nadaswaram, sitar, veena, bansuri, sarangi, shehnai, harmonium, strings, winds, brass, guitars, keys, mallets, choir and synths.
+- **Ready-made styles.** House, festival, future bass, trap, dubstep, drum and bass, phonk, lo-fi, eighties, reggaeton, desi dance and live band. One tap adds the beat, bass and chords in your tune’s key, close to your speed. Tap another to compare.
+- **Make it a full song.** One tap arranges a short tune into intro, build-up, drop, break and drop, with the rises and booms in place. One tap goes back.
+- **Drops and effects.** 17 rises, rolls, booms, fills and sparkles. Tap to hear, tap to add at the suggested bar, drag to move. You can add your own loops and sounds too.
 - **Stack up to 16 tracks.** Record again over what you have, repeat and drag parts, and play them together.
 - **Keep your own voice, tuned.** From “as I sang it” to gently in tune to full robot.
 - **Harmonies in one tap.** Thirds, fifths and octaves that stay inside your key.
-- **Beats.** 17 patterns, from rock and hip-hop to keherwa, dadra and teentaal, on four kits including real tabla. Edit any step, or beatbox your own.
+- **Beats.** 26 patterns, from rock and trap to keherwa, dadra and teentaal, on six kits including real tabla. Edit any step, or beatbox your own.
 - **Chords and bass that fit.** The app listens to your tune, suggests a chord for each bar and plays them. Change any of them.
 - **Ragas and scales.** Mohanam, Hindolam, Hamsadhwani, Kalyani, Kharaharapriya and Mayamalavagowla next to major and minor.
 - **Timing help.** It finds your tempo from the humming, can pull notes onto the beat, and lets you change the tempo afterwards.
 - **A real mixer.** Volume, left and right, room, tone, mute and solo, all instant.
 - **Add your own instrument** from a recording of it playing alone (bowed and blown instruments).
-- **Save** as WAV, MIDI, or a project copy you can open on another device. Undo, autosave and offline use are built in.
+- **Save** as MP3, WAV up to 24-bit and 96 kHz, MIDI, or a project copy you can open on another device. Undo, autosave and offline use are built in.
 
 ## Run it on your computer
 
@@ -49,7 +56,7 @@ The site is plain files in `public/`, and `vercel.json` already has the settings
 
 Or from a terminal: `npx vercel --prod`.
 
-**About the free Hobby plan.** It is for [personal, non-commercial use](https://vercel.com/docs/limits/fair-use-guidelines) and has a [monthly transfer allowance](https://vercel.com/docs/plans/hobby). This project uses no functions, database or build time. The studio itself is about 0.3 MB. A sound is downloaded only when someone picks it (half a megabyte on average) and is then kept on their device, so visits stay cheap.
+**About the free Hobby plan.** It is for [personal, non-commercial use](https://vercel.com/docs/limits/fair-use-guidelines) and has a [monthly transfer allowance](https://vercel.com/docs/plans/hobby). This project uses no functions, database or build time. The studio itself is about 0.6 MB. A sound is downloaded only when someone picks it (half a megabyte on average) and is then kept on their device, so visits stay cheap.
 
 After the first deploy, put your full address in the `og:image` line of `public/index.html` so link previews show the picture.
 
@@ -87,12 +94,29 @@ your voice ─▶ pitch and loudness, 200 times a second
 
 Measured on the test singers: pitch follows the voice within 5 cents (a twentieth of a semitone) on every sustained instrument. Auto-tune brings a take that was 27 cents off to 3 cents at its natural setting and 1 cent at “robot”.
 
+### Sound quality
+
+| Choice | File | Good for |
+|---|---|---|
+| Small | MP3, 320 kbps | WhatsApp and quick sharing |
+| CD | WAV, 44.1 kHz, 16-bit | Playing anywhere |
+| Studio | WAV, 48 kHz, 24-bit | Videos and streaming services |
+| Hi-fi | WAV, 96 kHz, 24-bit | Hi-fi players and further editing |
+
+- Every part is converted to the rate you listen or save at with a long windowed-sinc filter (error about −83 dB). Browsers do this step crudely by themselves: at 15 kHz, Chrome and Safari lose 3.4 dB and add noise only 15 dB below the note.
+- Songs come out at about −14 LUFS, the level streaming services aim for.
+- Honest limits: the engine works at 44.1 kHz and the plucked and drum recordings are stored as MP3 to keep downloads small. Hi-fi keeps all the detail of the mix, but it cannot add sound above 22 kHz that was never recorded. Most people will not hear a difference between Studio and Hi-fi.
+
+### The club sounds
+
+The club and trap drums, seven synths and all drops and effects are worked out by `public/engine/club.js`, note by note, with no recordings inside. That keeps them tiny (about 25 KB for everything) and free to use in any song. They are original sounds in the spirit of electronic music channels such as NCS. No NCS music is included: [its policy](https://ncs.io/usage-policy) allows its tracks in videos and streams, but not releasing or changing them.
+
 ### Light on memory
 
 - Work happens in a background worker, so the screen stays smooth. Changing an instrument takes 0.1 to 0.4 seconds.
 - A sound file loads when it is picked, and only the recordings your notes need are unpacked. Instruments you stop using are dropped.
 - Volume, pan, tone and room are live audio nodes and never need a new render. A repeated part or a beat is stored once.
-- A six-track, nine-second example used 9 MB for its audio.
+- Chords and bass that come round again are made once and repeated. A two-and-a-half-minute, eight-track song used 22 MB for its audio.
 
 ## What it is made with
 
@@ -102,6 +126,7 @@ No framework and no build step: HTML, CSS and JavaScript modules.
 |---|---|
 | Sound engine | Own JavaScript, no dependencies: YIN pitch detection with a Viterbi path, additive resynthesis, PSOLA voice tuning |
 | Studio | Web Audio, AudioWorklet, Web Workers, Canvas, IndexedDB |
+| MP3 | [LAME](https://lame.sourceforge.net), as [lamejs](https://github.com/zhuker/lamejs), loaded only when you save an MP3 |
 | Website | Canvas and CSS, [Lenis](https://github.com/darkroomengineering/lenis) for smooth scrolling |
 | The 3D bird | Own WebGL 2 renderer, 10 KB, no library or model file |
 | Offline | Service worker and web app manifest |

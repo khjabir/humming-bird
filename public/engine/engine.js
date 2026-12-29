@@ -422,6 +422,24 @@
     const sr = SR, len = Math.round(secs * sr); let sd = 1234; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647 * 2 - 1;
     return [0, 1].map(ch => { const h = new Float32Array(len); let lp = 0; for (let i = 0; i < len; i++) { const t = i / sr, c = 0.25 + 0.6 * Math.min(1, t / 0.8); lp += (rnd() - lp) * (1 - c); if (t > 0.011) h[i] = lp * Math.exp(-t * 6.9 / secs * 1.1) * Math.min(1, (t - 0.011) / 0.02); } for (const [ms, g] of [[13, .5], [19, .42], [27, .36], [37, .3], [49, .22]]) h[Math.round((ms + ch * 2.3) / 1000 * sr)] += g * (ch ? 1 : 0.92); let e = 0; for (const v of h) e += v * v; e = 1 / Math.sqrt(e); return h.map(v => v * e); });
   }
+  /* Studio-grade change of sample rate. Browsers do this crudely when a sound and the speakers disagree (highs fade and grit creeps in),
+     so every part is converted here first. Polyphase windowed sinc, 60 taps, about 80 dB clean. `ring` is for loops: the end leads into the start. */
+  const banks = {}; const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  function rate(chs, from, to, ring) {
+    if (from === to) return chs; const g = gcd(from, to), L = to / g, M = from / g, H = 30, T = H * 2, cut = Math.min(1, to / from), id = from + '>' + to; let tb = banks[id];
+    if (!tb) {
+      if (L > 2000) return chs.map(x => resample(x, from, to)); tb = banks[id] = new Float32Array(L * T); const B = 8, I0 = x => { let s = 1, t = 1; for (let k = 1; k < 30; k++) { t *= (x / 2 / k) ** 2; s += t; } return s; }, w0 = I0(B);
+      for (let p = 0; p < L; p++) { let s = 0; for (let j = 0; j < T; j++) { const d = j - H + 1 - p / L, a = Math.PI * d * cut, u = d / H, h = Math.abs(u) >= 1 ? 0 : (Math.abs(a) < 1e-9 ? 1 : Math.sin(a) / a) * I0(B * Math.sqrt(1 - u * u)) / w0; tb[p * T + j] = h; s += h; } for (let j = 0; j < T; j++) tb[p * T + j] /= s; }
+    }
+    return chs.map(x => {
+      const N = x.length, n = ring ? Math.round(N * L / M) : Math.ceil(N * L / M), z = new Float32Array(N + T * 2), y = new Float32Array(n); z.set(x, T); if (ring) for (let i = 0; i < T; i++) { z[i] = x[((i - T) % N + N) % N]; z[N + T + i] = x[i % N]; }
+      let c = 0, p = 0; for (let i = 0; i < n; i++) { const o = c + T - H + 1, q = p * T; let s = 0; for (let j = 0; j < T; j++) s += z[o + j] * tb[q + j]; y[i] = s; p += M; while (p >= L) { p -= L; c++; } } return y;
+    });
+  }
+  /* the club "pump": the sound ducks on every beat and breathes back in. `at` is where the beat falls, in seconds */
+  function pump(chs, sr, beat, amount, at = 0) {
+    if (!amount) return chs; const n = beat * sr, dip = 0.006 * sr; for (const x of chs) { let ph = ((-at * sr) % n + n) % n; for (let i = 0; i < x.length; i++) { const u = Math.min(1, ph / (n * 0.72)), g = 1 - amount * (1 - u * u * (3 - 2 * u)), down = n - ph; x[i] *= down < dip ? 1 - amount + (g - 1 + amount) * down / dip : g; if (++ph >= n) ph -= n; } } return chs;
+  }
   /* same loudness for every stem, so volume faders start from a fair place */
   function level(chs, target = 0.11) {
     let e = 0, c = 0, pk = 1e-6; for (const x of chs) for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > pk) pk = a; } const gate = pk * 0.02; for (const x of chs) for (let i = 0; i < x.length; i++) if (Math.abs(x[i]) > gate) { e += x[i] * x[i]; c++; }
@@ -432,7 +450,7 @@
     for (let v = 0; v < N; v++) { const det = (v - (N - 1) / 2) * (inst.spread || 0.07) + rnd() * 0.02, late = 0.012 + v * 0.009, ph = rnd() * 6, one = { phrases: perf.phrases.map(p => { const m = new Float32Array(p.len); for (let i = 0; i < p.len; i++) m[i] = p.midi[i] + det + 0.05 * Math.sin(i / FPS * (3.1 + v * 0.7) + ph); return { ...p, t: p.t + late, midi: m, rel: p.rel }; }) }, y = renderSustain(inst, one, total), pan = N > 1 ? v / (N - 1) : 0.5, gl = Math.cos((0.15 + 0.7 * pan) * Math.PI / 2), gr = Math.sin((0.15 + 0.7 * pan) * Math.PI / 2); for (let i = 0; i < total; i++) { L[i] += y[i] * gl; R[i] += y[i] * gr; } }
     return [L, R];
   }
-  const voiceOf = (inst, perf, total) => inst.kind === 'pluck' ? [renderPluck(inst, perf, total)] : inst.voices > 1 ? ensemble(inst, perf, total) : [renderSustain(inst, perf, total)];
+  const voiceOf = (inst, perf, total) => inst.play ? inst.play(perf, total) : inst.kind === 'pluck' ? [renderPluck(inst, perf, total)] : inst.voices > 1 ? ensemble(inst, perf, total) : [renderSustain(inst, perf, total)];
   const tailOf = inst => inst.kind === 'pluck' ? (inst.ring ? 3 : 2) : 0.4 + (inst.release || 0.09) * 3;
   const endOf = perf => perf.phrases.reduce((e, p) => Math.max(e, p.t + p.len / FPS), 0);
   function render(track, inst, o = {}) { const perf = o.perf || shape(track, inst, o), total = Math.ceil((endOf(perf) + tailOf(inst)) * SR); return { sr: SR, channels: level(voiceOf(inst, perf, total)), perf }; }
@@ -500,22 +518,31 @@
       if (!sum) { out.push(prev ? { ...prev } : { ...T[0] }); prev = out[b]; continue; } let best = -9, bc = T[0]; for (const c of T) { const ct = chordTones(c); let s = prior[c.degree] + (c.q === 'dim' || c.q === 'aug' ? -0.3 : 0); for (let p = 0; p < 12; p++) s += (ct.includes(p) ? 1 : -0.45) * w[p] / sum; if (prev && prev.root === c.root) s -= b > 1 && out[b - 2].root === c.root ? 0.22 : 0.1; if (prev && prev.degree === 4 && c.degree === 0) s += 0.12; if (b === bars - 1 && c.degree === 0) s += 0.3; if (s > best) { best = s; bc = c; } } out.push({ ...bc }); prev = bc; }
     return out;
   }
+  // rhythms for whole chords, in beats: [when, how long, softer by]
+  const HITS = { stab: [[0.5, 0.3], [1.5, 0.3], [2.5, 0.3], [3.5, 0.3]], bounce: [[0, 0.7], [0.75, 0.7], [1.5, 0.45], [2, 0.7, -1], [2.75, 0.7], [3.5, 0.45]], skank: [[1, 0.3], [2.5, 0.3], [3, 0.3, -3]] };
   /* chords -> lanes of notes */
   function playChords(chords, style, barLen, beats, centre = 60) {
     const lanes = [[], [], [], []], beat = barLen / beats; let last = null;
     chords.forEach((c, b) => { if (!c) return; const t = b * barLen, base = chordTones(c), v = base.map(p => { let m = centre - 6 + ((p - (centre - 6)) % 12 + 12) % 12; return m; }); if (last) v.forEach((m, i) => { const near = [m - 12, m, m + 12].filter(q => q >= centre - 9 && q <= centre + 12).reduce((a, q) => Math.min(...last.map(l => Math.abs(l - q))) < Math.min(...last.map(l => Math.abs(l - a))) ? q : a, m); v[i] = near; }); v.sort((a, z) => a - z); last = v; const put = (l, at, d, vel) => lanes[l].push({ t: t + at, d, midi: v[l % 3] + (l === 3 ? 12 : 0), vel });
       if (style === 'hold') v.forEach((_, i) => put(i, 0, barLen * 0.98, -7));
       else if (style === 'strum') for (const [at, vel, up] of beats === 3 ? [[0, -3], [1, -9], [2, -9]] : [[0, -3], [1, -9], [1.5, -12, 1], [2.5, -11, 1], [3, -7]]) for (let i = 0; i < 4; i++) put(up ? 3 - i : i, at * beat + i * 0.014, beat * 0.95, vel - i * 0.4);
+      else if (HITS[style] && beats === 4) for (const [at, d, w = 0] of HITS[style]) v.forEach((_, i) => put(i, at * beat, d * beat, w - 5));
+      else if (style === 'riff') { const seq = [0, 0, 2, 3, 1, 0, 2, 1]; [0, 0.75, 1.5, 2, 2.5, 3, 3.5].filter(a => a < beats).forEach((a, i) => put(seq[(i + b * 3) % 8], a * beat, beat * 0.45, i % 3 ? -8 : -4)); }
       else if (style === 'pulse') for (let q = 0; q < beats; q++) v.forEach((_, i) => put(i, q * beat, beat * 0.9, q ? -9 : -5));
       else { const order = [0, 1, 2, 3, 2, 1], step = beat / 2; for (let q = 0; q < beats * 2; q++) put(order[q % order.length], q * step, step * 1.9, q % 2 ? -10 : -6); } });
     for (const l of lanes) { l.sort((a, z) => a.t - z.t); l.forEach((n, i) => { if (l[i + 1]) n.d = Math.min(n.d, Math.max(0.05, l[i + 1].t - n.t - 0.01)); }); } return lanes;
   }
   function playBass(chords, style, barLen, beats) {
-    const beat = barLen / beats, out = []; chords.forEach((c, b) => { if (!c) return; const r = 33 + (((c.root - 33) % 12) + 12) % 12, five = r + (c.q === 'dim' ? 6 : 7) > 48 ? r - 5 : r + 7, next = chords[b + 1], to = next ? 33 + (((next.root - 33) % 12) + 12) % 12 : r, P = beats === 3 ? [[0, r, 2.6]] : style === 'hold' ? [[0, r, 3.8]] : style === 'walk' ? [[0, r, .95], [1, r + (c.q === 'm' || c.q === 'dim' ? 3 : 4), .95], [2, five, .95], [3, to > r ? to - 1 : to + 1, .95]] : [[0, r, 1.4], [1.5, r, .45], [2, five, 1.4], [3.5, r, .45]]; for (const [at, m, d] of P) out.push({ t: b * barLen + at * beat, d: d * beat, midi: m, vel: at ? -7 : -3 }); }); return [out];
+    const beat = barLen / beats, out = []; chords.forEach((c, b) => { if (!c) return; const r = 33 + (((c.root - 33) % 12) + 12) % 12, five = r + (c.q === 'dim' ? 6 : 7) > 48 ? r - 5 : r + 7, next = chords[b + 1], to = next ? 33 + (((next.root - 33) % 12) + 12) % 12 : r, P = beats === 3 ? [[0, r, 2.6]] : style === 'hold' ? [[0, r, 3.8]] : style === 'offbeat' ? [[0.5, r, .42], [1.5, r, .42], [2.5, r, .42], [3.5, r + 12 > 50 ? r : r + 12, .42]] : style === 'drive' ? [0, 1, 2, 3, 4, 5, 6, 7].map(i => [i / 2, i === 7 ? five : r, .42]) : style === 'trap' ? [[0, r, 1.6], [1.75, r, .6], [2.5, r, .9], [3.5, five, .45]] : style === 'break' ? [[0, r, 1.4], [1.5, r, .4], [2.5, five, .9], [3.5, r, .45]] : style === 'walk' ? [[0, r, .95], [1, r + (c.q === 'm' || c.q === 'dim' ? 3 : 4), .95], [2, five, .95], [3, to > r ? to - 1 : to + 1, .95]] : [[0, r, 1.4], [1.5, r, .45], [2, five, 1.4], [3.5, r, .45]]; for (const [at, m, d] of P) out.push({ t: b * barLen + at * beat, d: d * beat, midi: m, vel: at ? -7 : -3 }); }); return [out];
   }
 
   /* ---------- files ---------- */
-  function wav(ch, sr) { const n = ch[0].length, c = ch.length, b = new ArrayBuffer(44 + n * c * 2), v = new DataView(b), s = (p, t) => { for (let i = 0; i < t.length; i++) v.setUint8(p + i, t.charCodeAt(i)); }; s(0, 'RIFF'); v.setUint32(4, 36 + n * c * 2, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, c, true); v.setUint32(24, sr, true); v.setUint32(28, sr * c * 2, true); v.setUint16(32, c * 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, n * c * 2, true); let p = 44; for (let i = 0; i < n; i++) for (let k = 0; k < c; k++) { v.setInt16(p, clamp(Math.round(ch[k][i] * 32767), -32768, 32767), true); p += 2; } return b; }
+  function wav(ch, sr, bits = 16) { if (bits === 24) return wav24(ch, sr); const n = ch[0].length, c = ch.length, b = new ArrayBuffer(44 + n * c * 2), v = new DataView(b), s = (p, t) => { for (let i = 0; i < t.length; i++) v.setUint8(p + i, t.charCodeAt(i)); }; s(0, 'RIFF'); v.setUint32(4, 36 + n * c * 2, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, c, true); v.setUint32(24, sr, true); v.setUint32(28, sr * c * 2, true); v.setUint16(32, c * 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, n * c * 2, true); let p = 44; for (let i = 0; i < n; i++) for (let k = 0; k < c; k++) { // a whisper of noise below the last bit, so quiet endings fade smoothly instead of crackling
+      v.setInt16(p, clamp(Math.round(ch[k][i] * 32767 + Math.random() - Math.random()), -32768, 32767), true); p += 2; } return b; }
+  function wav24(ch, sr) {
+    const n = ch[0].length, c = ch.length, u = new Uint8Array(44 + n * c * 3), v = new DataView(u.buffer), s = (p, t) => { for (let i = 0; i < t.length; i++) u[p + i] = t.charCodeAt(i); }; s(0, 'RIFF'); v.setUint32(4, 36 + n * c * 3, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, c, true); v.setUint32(24, sr, true); v.setUint32(28, sr * c * 3, true); v.setUint16(32, c * 3, true); v.setUint16(34, 24, true); s(36, 'data'); v.setUint32(40, n * c * 3, true);
+    let p = 44; for (let i = 0; i < n; i++) for (let k = 0; k < c; k++) { const q = clamp(Math.round(ch[k][i] * 8388607), -8388608, 8388607); u[p++] = q; u[p++] = q >> 8; u[p++] = q >> 16; } return u.buffer;
+  }
   /* tracks: [{name, program, drum, notes:[{t, d, midi, vel(0..1)}]}] */
   function midi(tracks, bpm, beats) {
     const Q = 480, vl = v => { const o = [v & 127]; while (v >>= 7) o.unshift(v & 127 | 128); return o; }, str = s => [...new TextEncoder().encode(s)], chunk = (id, d) => [...str(id), d.length >>> 24, d.length >>> 16 & 255, d.length >>> 8 & 255, d.length & 255, ...d], tempo = Math.round(6e7 / bpm);
@@ -533,5 +560,5 @@
   function hit(x, sr, s) { let pk = 1e-6; for (const v of x) if (Math.abs(v) > pk) pk = Math.abs(v); const d = new Int16Array(x.length), k = 32767 / pk; for (let j = 0; j < x.length; j++) d[j] = x[j] * k; s.data = d; s.sr = sr; s.gain = 0.9 / 32767; return s; }
   const notesFrom = perf => perf.phrases.flatMap(p => p.notes.map(e => ({ t: p.t + e.a / FPS, d: (e.b - e.a) / FPS, midi: Math.round(e.midi), vel: clamp(0.85 + e.rel / 40, 0.2, 1) })));
 
-  return { SR, FPS, NB, SCALES, findTempo, trackPitch, phrases, notesOf, tuningOffset, guessKey, keyOfNotes, fitKey, shape, plan, render, renderNotes, renderVoice, renderHits, beatbox, triads, chordTones, suggestChords, playChords, playBass, notesFrom, analyseNote, learnNotes, learn, roomIR, level, wav, midi, open, sample, hit, hz, midiOf, resample, smooth, pct };
+  return { SR, FPS, NB, SCALES, rate, pump, findTempo, trackPitch, phrases, notesOf, tuningOffset, guessKey, keyOfNotes, fitKey, shape, plan, render, renderNotes, renderVoice, renderHits, beatbox, triads, chordTones, suggestChords, playChords, playBass, notesFrom, analyseNote, learnNotes, learn, roomIR, level, wav, midi, open, sample, hit, hz, midiOf, resample, smooth, pct };
 });
