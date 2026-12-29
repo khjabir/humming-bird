@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center"><b>Hum a tune. Hear the band.</b><br>Turn your voice into 63 instruments, pick a style, add a drop and finish a song. No music background needed.<br>Free, open source, and everything happens on your device.</p>
+<p align="center"><b>Hum a tune. Hear the band.</b><br>Turn your voice into 63 instruments, pick a style, make it a full song and give it a final polish. No music background needed.<br>Free, open source, and everything happens on your device.</p>
 
 ![The website: a hummingbird flying along a melody](docs/website.webp)
 
@@ -13,28 +13,31 @@
 |---|---|---|
 | ![The bird follows your pitch while you hum](docs/studio-record.webp) | ![Instruments grouped by family](docs/studio-sound.webp) | ![Auto-tune and harmonies](docs/studio-tune.webp) |
 
-| Pick a style | Drops and effects | Save |
+| Pick a style | Final polish | Save |
 |---|---|---|
-| ![Twelve ready-made styles](docs/studio-styles.webp) | ![Rises, booms, fills and sparkles](docs/studio-drops.webp) | ![Four sound qualities](docs/studio-save.webp) |
+| ![Sixteen ready-made styles](docs/studio-styles.webp) | ![Six finishes with a before and after](docs/studio-polish.webp) | ![Four sound qualities and separate parts](docs/studio-save.webp) |
 
 ![A short hum, arranged into a full song](docs/studio-desktop.webp)
 
 ## What it does
 
 - **Hum or sing into any instrument.** Slides, vibrato, loudness and gamakas carry over. 63 instruments: nadaswaram, sitar, veena, bansuri, sarangi, shehnai, harmonium, strings, winds, brass, guitars, keys, mallets, choir and synths.
-- **Ready-made styles.** House, festival, future bass, trap, dubstep, drum and bass, phonk, lo-fi, eighties, reggaeton, desi dance and live band. One tap adds the beat, bass and chords in your tune’s key, close to your speed. Tap another to compare.
+- **16 ready-made styles, each in several versions.** Lo-fi, jazz café, calm, house, festival, future bass, trap, dubstep, drum and bass, phonk, eighties, reggaeton, desi dance, live band, film score and devotional. One tap adds a band in your tune’s key, close to your speed. “Another version” swaps the players and chords.
+- **Start with a band.** No tune yet? Tap a style on the first page and hum over it. If you sing along, the band keeps its speed, and its key and chords too when your tune fits them.
 - **Make it a full song.** One tap arranges a short tune into intro, build-up, drop, break and drop, with the rises and booms in place. One tap goes back.
-- **Drops and effects.** 17 rises, rolls, booms, fills and sparkles. Tap to hear, tap to add at the suggested bar, drag to move. You can add your own loops and sounds too.
+- **Final polish.** Balanced, punchy, clear, warm tape or lo-fi tape, with a “how much” slider. Before and after are compared at the same loudness, so louder never passes for better.
+- **Balance.** Each part’s loudness is measured and set so your tune sits on top. One tap does it again after your own changes.
+- **Drops and effects.** 18 rises, rolls, booms, fills, sparkles, vinyl crackle and rain. Tap to hear, tap to add at the suggested bar, drag to move. You can add your own loops and sounds too.
 - **Stack up to 16 tracks.** Record again over what you have, repeat and drag parts, and play them together.
 - **Keep your own voice, tuned.** From “as I sang it” to gently in tune to full robot.
 - **Harmonies in one tap.** Thirds, fifths and octaves that stay inside your key.
-- **Beats.** 26 patterns, from rock and trap to keherwa, dadra and teentaal, on six kits including real tabla. Edit any step, or beatbox your own.
-- **Chords and bass that fit.** The app listens to your tune, suggests a chord for each bar and plays them. Change any of them.
+- **Beats with a drummer.** 29 patterns, from rock, swing and trap to keherwa, dadra and teentaal, on eight kits including real tabla. Choose how busy the drummer is, how human the timing feels, and how often there is a fill. Edit any step, or beatbox your own.
+- **Chords and bass that fit.** The app listens to your tune, suggests a chord for each bar and plays them plain, rich or jazzy. Change any of them.
 - **Ragas and scales.** Mohanam, Hindolam, Hamsadhwani, Kalyani, Kharaharapriya and Mayamalavagowla next to major and minor.
 - **Timing help.** It finds your tempo from the humming, can pull notes onto the beat, and lets you change the tempo afterwards.
-- **A real mixer.** Volume, left and right, room, tone, mute and solo, all instant.
+- **A real mixer.** Volume, left and right, room, echo, tone, mute and solo, all instant.
 - **Add your own instrument** from a recording of it playing alone (bowed and blown instruments).
-- **Save** as MP3, WAV up to 24-bit and 96 kHz, MIDI, or a project copy you can open on another device. Undo, autosave and offline use are built in.
+- **Save** as MP3, WAV up to 24-bit and 96 kHz, separate parts (every instrument in its own file, for BandLab, GarageBand or any studio), MIDI, or a project copy you can open on another device. Undo, autosave and offline use are built in.
 
 ## Run it on your computer
 
@@ -104,19 +107,20 @@ Measured on the test singers: pitch follows the voice within 5 cents (a twentiet
 | Hi-fi | WAV, 96 kHz, 24-bit | Hi-fi players and further editing |
 
 - Every part is converted to the rate you listen or save at with a long windowed-sinc filter (error about −83 dB). Browsers do this step crudely by themselves: at 15 kHz, Chrome and Safari lose 3.4 dB and add noise only 15 dB below the note.
-- Songs come out at about −14 LUFS, the level streaming services aim for.
+- Loudness is measured the way broadcasters do it (ITU-R BS.1770). Balanced and Clear finish at −14 LUFS, the level streaming services aim for, Punchy at −11, the tape finishes at −15. A look-ahead limiter keeps peaks 1 dB below full.
+- Separate parts are saved before the polish, all the same length and lined up. Added together they give back the mix.
 - Honest limits: the engine works at 44.1 kHz and the plucked and drum recordings are stored as MP3 to keep downloads small. Hi-fi keeps all the detail of the mix, but it cannot add sound above 22 kHz that was never recorded. Most people will not hear a difference between Studio and Hi-fi.
 
 ### The club sounds
 
-The club and trap drums, seven synths and all drops and effects are worked out by `public/engine/club.js`, note by note, with no recordings inside. That keeps them tiny (about 25 KB for everything) and free to use in any song. They are original sounds in the spirit of electronic music channels such as NCS. No NCS music is included: [its policy](https://ncs.io/usage-policy) allows its tracks in videos and streams, but not releasing or changing them.
+The club, trap, dusty and film drums, seven synths and all drops and effects are worked out by `public/engine/club.js`, note by note, with no recordings inside. That keeps them tiny (about 25 KB for everything) and free to use in any song. They are original sounds in the spirit of electronic music channels such as NCS. No NCS music is included: [its policy](https://ncs.io/usage-policy) allows its tracks in videos and streams, but not releasing or changing them.
 
 ### Light on memory
 
 - Work happens in a background worker, so the screen stays smooth. Changing an instrument takes 0.1 to 0.4 seconds.
 - A sound file loads when it is picked, and only the recordings your notes need are unpacked. Instruments you stop using are dropped.
 - Volume, pan, tone and room are live audio nodes and never need a new render. A repeated part or a beat is stored once.
-- Chords and bass that come round again are made once and repeated. A two-and-a-half-minute, eight-track song used 22 MB for its audio.
+- Chords and bass that come round again are made once and repeated. A two-and-a-half-minute song with ten tracks used 62 MB for its audio.
 
 ## What it is made with
 

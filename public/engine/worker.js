@@ -23,6 +23,7 @@ const out = (r, d, ring) => { const ch = d.pump ? E.pump(r.channels, r.sr, d.bea
 const viewOf = perf => perf.phrases.map(p => { const n = Math.ceil(p.len / 4), m = new Float32Array(n), r = new Float32Array(n); for (let i = 0; i < n; i++) { m[i] = p.midi[i * 4]; r[i] = p.rel[i * 4]; } return { t: p.t, len: p.len / E.FPS, midi: m, rel: r }; });
 const cutTrack = (t, a, b) => { if (!a && !b) return t; const m = Float32Array.from(t.midi), d = Float32Array.from(t.db), i0 = Math.round((a || 0) * E.FPS), i1 = b ? Math.round(b * E.FPS) : t.n; for (let i = 0; i < t.n; i++) if (i < i0 || i >= i1) { m[i] = NaN; d[i] = -100; } return { ...t, midi: m, db: d }; };
 
+const CRC = Int32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n; });
 const ops = {
   async analyse({ take, pcm, sr }) {
     const x = Float32Array.from(pcm, v => v / 32768), t = E.trackPitch(x, sr); tracks.set(take, t);
@@ -53,7 +54,9 @@ const ops = {
   async kit({ kit }) { const m = await get(kit); return m.lanes.map(l => ({ id: l.id, name: l.name, as: l.as })); },
   async beatbox({ pcm, sr }) { return E.beatbox(Float32Array.from(pcm, v => v / 32768), sr); },
   async learn({ data, sr, as, name }) { const r = E.learn(data, sr, { id: as, name }); return r; },
+  async finish({ channels, sr, loud }) { return { channels: E.finish(channels, sr, loud) }; },      // loudness and peaks
   async wav({ channels, sr, bits }) { return E.wav(channels, sr, bits); },
+  async part(d) { const b = await (d.bits ? ops.wav(d) : ops.mp3(d)), u = new Uint8Array(b); let c = -1; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return { data: b, crc: (c ^ -1) >>> 0 }; },      // one file for a ZIP
   async mp3({ channels, sr }) {
     if (typeof lamejs === 'undefined') importScripts('../vendor/lame.min.js'); const enc = new lamejs.Mp3Encoder(2, sr, 320), n = channels[0].length, parts = [], N = 1152, q = channels.map(() => new Int16Array(N)); let size = 0;
     for (let i = 0; i < n; i += N) { const m = Math.min(N, n - i); q.forEach((y, k) => { const x = channels[k]; for (let j = 0; j < m; j++) y[j] = Math.max(-32768, Math.min(32767, Math.round(x[i + j] * 32767 + Math.random() - Math.random()))); }); const b = enc.encodeBuffer(q[0].subarray(0, m), q[1].subarray(0, m)); if (b.length) { parts.push(new Uint8Array(b)); size += b.length; } }
@@ -62,5 +65,5 @@ const ops = {
 };
 onmessage = e => {
   const d = e.data; if (d.reply) { const w = waiting.get(d.reply); waiting.delete(d.reply); if (d.error) w.no(new Error(d.error)); else w.ok(d.value); return; }
-  queue = queue.then(async () => { try { const v = await ops[d.op](d), tr = []; if (v && v.channels) for (const c of v.channels) tr.push(c.buffer); if (v instanceof ArrayBuffer) tr.push(v); postMessage({ id: d.id, value: v }, tr); } catch (x) { postMessage({ id: d.id, error: String(x && x.message || x) }); } });
+  queue = queue.then(async () => { try { const v = await ops[d.op](d), tr = []; if (v && v.channels) for (const c of v.channels) tr.push(c.buffer); if (v instanceof ArrayBuffer) tr.push(v); if (v && v.data instanceof ArrayBuffer) tr.push(v.data); postMessage({ id: d.id, value: v }, tr); } catch (x) { postMessage({ id: d.id, error: String(x && x.message || x) }); } });
 };

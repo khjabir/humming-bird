@@ -415,7 +415,7 @@
     return out;
   }
 
-  /* a small wooden room, as an impulse for the mixer. Browsers only accept one at the exact rate the computer plays sound at,
+  /* a small wooden room or, with more seconds, a hall, as an impulse for the mixer. Browsers only accept one at the exact rate the computer plays sound at,
      so it is made once at our own rate and converted. The gain keeps the room equally loud at every rate. */
   function roomIR(rate = SR, secs = 1.5) {
     if (rate !== SR) return roomIR(SR, secs).map(h => resample(h, SR, rate).map(v => v * SR / rate));
@@ -457,7 +457,7 @@
 
   /* notes given as {t, d, midi, vel}: chords, bass lines. Each lane is one player. */
   function perfOf(notes) { return { phrases: notes.map(n => { const len = Math.max(4, Math.round(n.d * FPS)), midi = new Float32Array(len).fill(n.midi), rel = new Float32Array(len).fill(n.vel || -6); return { t: n.t, len, midi, rel, notes: [{ a: 0, b: len, m: n.midi, midi: n.midi, rel: n.vel || -6 }] }; }) }; }
-  function renderNotes(inst, lanes, secs) { const total = Math.ceil((secs + tailOf(inst)) * SR); let out = null; for (const l of lanes) { if (!l.length) continue; const y = voiceOf(inst, perfOf(l), total); if (!out) out = y; else y.forEach((c, k) => { const d = out[k] || out[0]; for (let i = 0; i < total; i++) d[i] += c[i]; }); } return { sr: SR, channels: level(out || [new Float32Array(total)]) }; }
+  function renderNotes(inst, lanes, secs) { if (inst.voices > 2 && lanes.length > 2) inst = Object.assign(Object.create(inst), { voices: 2 }); const total = Math.ceil((secs + tailOf(inst)) * SR); let out = null; /* a chord already has several players */ for (const l of lanes) { if (!l.length) continue; const y = voiceOf(inst, perfOf(l), total); if (!out) out = y; else y.forEach((c, k) => { const d = out[k] || out[0]; for (let i = 0; i < total; i++) d[i] += c[i]; }); } return { sr: SR, channels: level(out || [new Float32Array(total)]) }; }
 
   /* ---------- your own voice, moved onto pitch (pitch-synchronous overlap-add, so vowels keep their shape) ---------- */
   const VOICE = { id: 'voice', kind: 'voice', range: [0, 127], vibrato: 0 };
@@ -512,28 +512,79 @@
     return sc.map((d, i) => { const third = (sc[(i + 2) % 7] - d + 12) % 12, fifth = (sc[(i + 4) % 7] - d + 12) % 12, q = third === 4 && fifth === 7 ? '' : third === 3 && fifth === 7 ? 'm' : fifth === 6 ? 'dim' : fifth === 8 ? 'aug' : third === 4 ? '' : 'm'; return { root: (key + d) % 12, q, degree: i }; });
   }
   const chordTones = c => [0, c.q === 'm' || c.q === 'dim' ? 3 : 4, c.q === 'dim' ? 6 : c.q === 'aug' ? 8 : 7].map(d => (c.root + d) % 12);
-  function suggestChords(notes, key, scale, bars, barLen) {
-    const T = triads(key, scale), prior = [0.3, 0.05, 0, 0.22, 0.24, 0.16, -0.3], out = []; let prev = null;
-    for (let b = 0; b < bars; b++) { const w = new Float64Array(12); let sum = 0; for (const n of notes) { const a = Math.max(n.t, b * barLen), z = Math.min(n.t + n.d, (b + 1) * barLen); if (z > a) { const beat1 = n.t <= b * barLen + 0.15 && n.t + n.d > b * barLen ? 1.5 : 1, v = (z - a) * beat1; w[((n.midi % 12) + 12) % 12] += v; sum += v; } }
-      if (!sum) { out.push(prev ? { ...prev } : { ...T[0] }); prev = out[b]; continue; } let best = -9, bc = T[0]; for (const c of T) { const ct = chordTones(c); let s = prior[c.degree] + (c.q === 'dim' || c.q === 'aug' ? -0.3 : 0); for (let p = 0; p < 12; p++) s += (ct.includes(p) ? 1 : -0.45) * w[p] / sum; if (prev && prev.root === c.root) s -= b > 1 && out[b - 2].root === c.root ? 0.22 : 0.1; if (prev && prev.degree === 4 && c.degree === 0) s += 0.12; if (b === bars - 1 && c.degree === 0) s += 0.3; if (s > best) { best = s; bc = c; } } out.push({ ...bc }); prev = bc; }
-    return out;
+  /* tilt: 0 the most expected chords, 1 leans wistful, 2 leans open and bright */
+  function suggestChords(notes, key, scale, bars, barLen, tilt = 0, rich = 0) {
+    /* the best path through the whole tune: chords that hold its notes, avoid rubbing against them, and keep moving */
+    const T = triads(key, scale), S = (SCALES[scale] || SCALES.major).map(q => (q + key) % 12), prior = [[0.3, 0.05, 0, 0.22, 0.24, 0.16, -0.3], [0.1, 0.24, 0.12, 0.26, 0.08, 0.36, -0.3], [0.16, 0.08, 0.1, 0.4, 0.3, 0.14, -0.3]][tilt % 3];
+    const L = T.map(c => { const base = chordTones(c), all = rich ? colour(c, rich, S) : base; return Array.from({ length: 12 }, (_, p) => base.includes(p) ? 1 : all.includes(p) ? 0.75 : base.includes((p + 11) % 12) ? -0.9 : -0.35); });
+    const go = (a, b) => { if (a === b) return -0.34; const A = T[a], B = T[b], up = (B.root - A.root + 12) % 12; return (up === 5 || up === 7 ? 0.08 : up === 9 || up === 8 ? 0.05 : 0) + (A.degree === 4 && B.degree === 0 ? 0.08 : 0); };
+    let best = null; const from = [];
+    for (let b = 0; b < bars; b++) {
+      const w = new Float64Array(12); let sum = 0; for (const n of notes) { const a = Math.max(n.t, b * barLen), z = Math.min(n.t + n.d, (b + 1) * barLen); if (z > a) { const v = (z - a) * (n.t <= b * barLen + 0.15 && n.t + n.d > b * barLen ? 1.5 : 1); w[((n.midi % 12) + 12) % 12] += v; sum += v; } }
+      const here = T.map((c, i) => { let s = prior[c.degree] + (c.q === 'dim' || c.q === 'aug' ? -0.4 : 0); if (sum) for (let p = 0; p < 12; p++) s += L[i][p] * w[p] / sum; return s + (b === bars - 1 && c.degree === 0 ? 0.2 : b === 0 && c.degree === 0 ? (tilt % 3 ? 0.05 : 0.25) : 0); }), back = new Array(T.length).fill(0);
+      best = here.map((s, i) => { if (!best) return s; let m = -1e9; for (let k = 0; k < T.length; k++) { const v = best[k] + go(k, i); if (v > m) { m = v; back[i] = k; } } return m + s; }); from.push(back);
+    }
+    const out = []; let i = best ? best.indexOf(Math.max(...best)) : 0; for (let b = bars - 1; b >= 0; b--) { out[b] = { ...T[i] }; i = from[b][i]; } return out;
   }
   // rhythms for whole chords, in beats: [when, how long, softer by]
-  const HITS = { stab: [[0.5, 0.3], [1.5, 0.3], [2.5, 0.3], [3.5, 0.3]], bounce: [[0, 0.7], [0.75, 0.7], [1.5, 0.45], [2, 0.7, -1], [2.75, 0.7], [3.5, 0.45]], skank: [[1, 0.3], [2.5, 0.3], [3, 0.3, -3]] };
+  const HITS = { stab: [[0.5, 0.3], [1.5, 0.3], [2.5, 0.3], [3.5, 0.3]], bounce: [[0, 0.7], [0.75, 0.7], [1.5, 0.45], [2, 0.7, -1], [2.75, 0.7], [3.5, 0.45]], skank: [[1, 0.3], [2.5, 0.3], [3, 0.3, -3]], lazy: [[0, 2.3], [2.5, 1.35, -3]], comp: [[0, 0.5], [1.67, 0.4, -2], [2.67, 1.1, -3]], push: [[0, 1.4], [1.5, 0.9, -2], [2.5, 1.4, -1]] };
+  /* small, repeatable differences, so nothing lands exactly on the grid or at the same loudness twice */
+  const loose = seed => { let s = seed * 7919 + 13; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 4; i++) r(); return () => (r() + r() + r()) / 1.5 - 1; };
+  /* the seventh, and for jazzier chords the ninth, that belong to the scale */
+  function colour(c, rich, scale) { const base = chordTones(c); if (!rich) return base; const has = d => !scale || scale.includes((c.root + d) % 12), m = c.q === 'm' || c.q === 'dim', sev = m ? 10 : has(11) ? 11 : 10; return rich > 1 && has(14) && c.q !== 'dim' ? [base[1], base[2], (c.root + sev) % 12, (c.root + 14) % 12] : [...base, (c.root + sev) % 12]; }
   /* chords -> lanes of notes */
-  function playChords(chords, style, barLen, beats, centre = 60) {
-    const lanes = [[], [], [], []], beat = barLen / beats; let last = null;
-    chords.forEach((c, b) => { if (!c) return; const t = b * barLen, base = chordTones(c), v = base.map(p => { let m = centre - 6 + ((p - (centre - 6)) % 12 + 12) % 12; return m; }); if (last) v.forEach((m, i) => { const near = [m - 12, m, m + 12].filter(q => q >= centre - 9 && q <= centre + 12).reduce((a, q) => Math.min(...last.map(l => Math.abs(l - q))) < Math.min(...last.map(l => Math.abs(l - a))) ? q : a, m); v[i] = near; }); v.sort((a, z) => a - z); last = v; const put = (l, at, d, vel) => lanes[l].push({ t: t + at, d, midi: v[l % 3] + (l === 3 ? 12 : 0), vel });
-      if (style === 'hold') v.forEach((_, i) => put(i, 0, barLen * 0.98, -7));
+  function playChords(chords, style, barLen, beats, centre = 60, o = {}) {
+    const lanes = [[], [], [], []], beat = barLen / beats, feel = o.feel || 0; let last = null; if (style === 'drone') { const k = o.key || 0; chords = chords.map(() => ({ root: k, q: '', five: 1 })); }
+    chords.forEach((c, b) => { if (!c) return; const t = b * barLen, base = c.five ? [c.root, (c.root + 7) % 12, c.root] : colour(c, o.rich, o.scale), v = base.map(p => { let m = centre - 6 + ((p - (centre - 6)) % 12 + 12) % 12; return m; }); if (last) v.forEach((m, i) => { const near = [m - 12, m, m + 12].filter(q => q >= centre - 9 && q <= centre + 12).reduce((a, q) => Math.min(...last.map(l => Math.abs(l - q))) < Math.min(...last.map(l => Math.abs(l - a))) ? q : a, m); v[i] = near; }); v.sort((a, z) => a - z); for (let i = 1; i < v.length; i++) while (v[i] <= v[i - 1]) v[i] += 12; last = v; const N = v.length, put = (l, at, d, vel) => lanes[l].push({ t: t + at, d, midi: v[l % N] + (l >= N ? 12 : 0), vel });
+      if (style === 'hold' || style === 'drone') v.forEach((_, i) => put(i, 0, barLen * 0.98, -7));
       else if (style === 'strum') for (const [at, vel, up] of beats === 3 ? [[0, -3], [1, -9], [2, -9]] : [[0, -3], [1, -9], [1.5, -12, 1], [2.5, -11, 1], [3, -7]]) for (let i = 0; i < 4; i++) put(up ? 3 - i : i, at * beat + i * 0.014, beat * 0.95, vel - i * 0.4);
       else if (HITS[style] && beats === 4) for (const [at, d, w = 0] of HITS[style]) v.forEach((_, i) => put(i, at * beat, d * beat, w - 5));
       else if (style === 'riff') { const seq = [0, 0, 2, 3, 1, 0, 2, 1]; [0, 0.75, 1.5, 2, 2.5, 3, 3.5].filter(a => a < beats).forEach((a, i) => put(seq[(i + b * 3) % 8], a * beat, beat * 0.45, i % 3 ? -8 : -4)); }
       else if (style === 'pulse') for (let q = 0; q < beats; q++) v.forEach((_, i) => put(i, q * beat, beat * 0.9, q ? -9 : -5));
       else { const order = [0, 1, 2, 3, 2, 1], step = beat / 2; for (let q = 0; q < beats * 2; q++) put(order[q % order.length], q * step, step * 1.9, q % 2 ? -10 : -6); } });
+    if (feel) lanes.forEach((l, k) => { const r = loose(k + 3), w = loose(97); for (const n of l) { const on = Math.abs(n.t / beat - Math.round(n.t / beat)) < 0.02; n.t = Math.max(0, n.t + feel * (w() * 0.007 + r() * 0.004 + (style === 'strum' ? 0 : k * 0.009))); n.vel += feel * (r() * 2.2 + (on ? 0.8 : -1.2) - k * 0.35); } });
     for (const l of lanes) { l.sort((a, z) => a.t - z.t); l.forEach((n, i) => { if (l[i + 1]) n.d = Math.min(n.d, Math.max(0.05, l[i + 1].t - n.t - 0.01)); }); } return lanes;
   }
-  function playBass(chords, style, barLen, beats) {
-    const beat = barLen / beats, out = []; chords.forEach((c, b) => { if (!c) return; const r = 33 + (((c.root - 33) % 12) + 12) % 12, five = r + (c.q === 'dim' ? 6 : 7) > 48 ? r - 5 : r + 7, next = chords[b + 1], to = next ? 33 + (((next.root - 33) % 12) + 12) % 12 : r, P = beats === 3 ? [[0, r, 2.6]] : style === 'hold' ? [[0, r, 3.8]] : style === 'offbeat' ? [[0.5, r, .42], [1.5, r, .42], [2.5, r, .42], [3.5, r + 12 > 50 ? r : r + 12, .42]] : style === 'drive' ? [0, 1, 2, 3, 4, 5, 6, 7].map(i => [i / 2, i === 7 ? five : r, .42]) : style === 'trap' ? [[0, r, 1.6], [1.75, r, .6], [2.5, r, .9], [3.5, five, .45]] : style === 'break' ? [[0, r, 1.4], [1.5, r, .4], [2.5, five, .9], [3.5, r, .45]] : style === 'walk' ? [[0, r, .95], [1, r + (c.q === 'm' || c.q === 'dim' ? 3 : 4), .95], [2, five, .95], [3, to > r ? to - 1 : to + 1, .95]] : [[0, r, 1.4], [1.5, r, .45], [2, five, 1.4], [3.5, r, .45]]; for (const [at, m, d] of P) out.push({ t: b * barLen + at * beat, d: d * beat, midi: m, vel: at ? -7 : -3 }); }); return [out];
+  function playBass(chords, style, barLen, beats, o = {}) {
+    const beat = barLen / beats, out = [], r2 = loose(41); chords.forEach((c, b) => { if (!c) return; const r = 33 + (((c.root - 33) % 12) + 12) % 12, five = r + (c.q === 'dim' ? 6 : 7) > 48 ? r - 5 : r + 7, next = chords[b + 1], to = next ? 33 + (((next.root - 33) % 12) + 12) % 12 : r, P = beats === 3 ? [[0, r, 2.6]] : style === 'hold' ? [[0, r, 3.8]] : style === 'offbeat' ? [[0.5, r, .42], [1.5, r, .42], [2.5, r, .42], [3.5, r + 12 > 50 ? r : r + 12, .42]] : style === 'lazy' ? [[0, r, 1.9], [2.5, r, .9], [3.5, five, .45]] : style === 'low' ? [[0, r, 3.9]] : style === 'drive' ? [0, 1, 2, 3, 4, 5, 6, 7].map(i => [i / 2, i === 7 ? five : r, .42]) : style === 'trap' ? [[0, r, 1.6], [1.75, r, .6], [2.5, r, .9], [3.5, five, .45]] : style === 'break' ? [[0, r, 1.4], [1.5, r, .4], [2.5, five, .9], [3.5, r, .45]] : style === 'walk' ? [[0, r, .95], [1, r + (c.q === 'm' || c.q === 'dim' ? 3 : 4), .95], [2, five, .95], [3, to > r ? to - 1 : to + 1, .95]] : [[0, r, 1.4], [1.5, r, .45], [2, five, 1.4], [3.5, r, .45]]; for (const [at, m, d] of P) out.push({ t: Math.max(0, b * barLen + at * beat + (o.late || 0) * 0.6 + (o.feel || 0) * r2() * 0.006), d: d * beat, midi: m, vel: (at ? -7 : -3) + (o.feel || 0) * r2() * 1.6 }); }); return [out];
+  }
+
+  /* ---------- drums, played rather than typed ----------
+     o: beat (seconds), beats in a bar, swing, feel 0..1, late (seconds the backbeat sits behind), busy 0..1, fill (bars between fills, or 0) */
+  const BACK = ['snare', 'clap', 'stick', 'na', 'quinto'], TOP = ['hat', 'shaker', 'ride', 'ti', 'tamb', 'open'];
+  function groove(lanes, bars, steps, o) {
+    const step = bars * o.beats * o.beat / steps, per = steps / bars, times = o.fill ? Math.ceil(o.fill / bars) : 1, total = bars * times, hits = [], j = loose(11), v = loose(29), pick = loose(53), feel = o.feel || 0, busy = o.busy === undefined ? 0.5 : o.busy, q = per / o.beats;
+    const add = (lane, i, vel, extra = 0) => { const off = i % 2 ? (o.swing || 0) * step : 0, late = BACK.includes(lane) ? o.late || 0 : 0, t = i * step + off + late + extra + (i ? feel * j() * 0.006 : 0); hits.push({ lane, t: Math.max(0, t), vel: clamp(vel * (1 + feel * v() * 0.16 + (o.feel ? 0 : v() * 0.05)) * (TOP.includes(lane) && feel && i % q ? 1 - feel * 0.14 : 1), 0.06, 1), wrap: 1 }); };
+    for (let r = 0; r < times; r++) { const at = r * steps, lastBar = o.fill && r === times - 1, cut = lastBar ? steps - Math.max(q, Math.round(per / 4)) : steps;
+      for (const [lane, l] of Object.entries(lanes)) l.forEach((x, i) => {
+        const p = (pick() + 1) / 2; if (i >= cut && !TOP.includes(lane)) return; if (x) { if (busy < 0.5 && x < 0.5 && p > busy * 2) return; if (busy < 0.25 && i % q && x < 0.75) return; add(lane, at + i, x); }
+        else if (busy > 0.5 && p < (busy - 0.5) * 1.5) { if (['hat', 'shaker', 'ti'].includes(lane)) add(lane, at + i, 0.3); else if (BACK.includes(lane) && i % q && p < (busy - 0.5) * 0.5) add(lane, at + i, 0.18); }
+      });
+      if (lastBar) { const has = Object.keys(lanes), sn = BACK.find(b => has.includes(b)) || 'snare', n = steps - cut, F = has.includes('na') ? [['na', 0], ['na', 0.25], ['ti', 0.5], ['dha', 0.75]] : [[sn, 0], [sn, 0.25], ['tom', 0.5], [sn, 0.75]]; if (n >= 4) for (const [l, u] of F) add(l, at + cut + Math.round(u * n), 0.62 + u * 0.3); else for (let i = 0; i < n; i++) add(i === n - 1 ? sn : 'tom', at + cut + i, 0.7 + 0.1 * i); }
+    }
+    return { hits, bars: total };
+  }
+
+  /* ---------- loudness ---------- */
+  /* how loud people hear it (ITU-R BS.1770, the scale streaming services use) */
+  function lufs(chs, sr) {
+    const pre = (() => { const f = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196, K = Math.tan(Math.PI * f / sr), Vh = 10 ** (G / 20), Vb = Vh ** 0.4996667741545416, a0 = 1 + K / Q + K * K; return [(Vh + Vb * K / Q + K * K) / a0, 2 * (K * K - Vh) / a0, (Vh - Vb * K / Q + K * K) / a0, 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0]; })(), rlb = (() => { const f = 38.13547087602444, Q = 0.5003270373238773, K = Math.tan(Math.PI * f / sr), a0 = 1 + K / Q + K * K; return [1, -2, 1, 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0]; })();
+    const H = Math.round(sr * 0.1), n = Math.floor(chs[0].length / H); if (n < 4) return -70; const e = new Float64Array(n);
+    for (const x of chs) { let a1 = 0, a2 = 0, b1 = 0, b2 = 0, c1 = 0, c2 = 0; for (let k = 0; k < n; k++) { let s = 0; for (let i = k * H, z = i + H; i < z; i++) { const v = x[i], y = pre[0] * v + pre[1] * a1 + pre[2] * a2 - pre[3] * b1 - pre[4] * b2; a2 = a1; a1 = v; const w = y - 2 * b1 + b2 - rlb[3] * c1 - rlb[4] * c2; b2 = b1; b1 = y; c2 = c1; c1 = w; s += w * w; } e[k] += s / H; } }
+    if (chs.length === 1) for (let k = 0; k < n; k++) e[k] *= 2; const B = []; for (let k = 0; k + 4 <= n; k++) B.push((e[k] + e[k + 1] + e[k + 2] + e[k + 3]) / 4); const L = v => -0.691 + 10 * Math.log10(v + 1e-12), mean = a => a.reduce((s, v) => s + v, 0) / (a.length || 1), g1 = B.filter(v => L(v) > -70); if (!g1.length) return -70; const gate = L(mean(g1)) - 10, g2 = g1.filter(v => L(v) > gate); return L(mean(g2.length ? g2 : g1));
+  }
+  /* the last step of a finished song: bring it to the wanted loudness and catch the peaks before they clip, looking 4 ms ahead */
+  function finish(chs, sr, target = -14, ceiling = -1) {
+    const n = chs[0].length, top = db2a(ceiling), look = Math.round(sr * 0.004), rel = Math.exp(-1 / (sr * 0.09)), need = new Float32Array(n), peak = g => { for (let i = 0; i < n; i++) { let p = 0; for (const x of chs) { const a = Math.abs(x[i]), b = i + 1 < n ? Math.abs((x[i] + x[i + 1]) * 0.5625 - ((i ? x[i - 1] : 0) + (x[i + 2] || 0)) * 0.0625) : 0; if (a > p) p = a; if (b > p) p = b; } p *= g; need[i] = p > top ? top / p : 1; } };
+    let now = lufs(chs, sr), gain = db2a(clamp(target - now, -30, 24)), out = chs;
+    for (let pass = 0; pass < 2; pass++) {
+      peak(gain); const dq = new Int32Array(n); let h = 0, t = 0, g = 1; out = chs.map(() => new Float32Array(n)); const lo = new Float32Array(n);
+      for (let i = 0; i < n; i++) { while (t > h && need[dq[t - 1]] >= need[i]) t--; dq[t++] = i; while (dq[h] < i - look) h++; lo[i] = need[dq[h]]; }     // the lowest gain needed in the last few milliseconds
+      let s = 0; for (let i = 0; i < Math.min(look, n); i++) s += 1; for (let i = 0; i < n; i++) { g = lo[i] < g ? lo[i] : 1 - (1 - g) * rel > lo[i] ? lo[i] : 1 - (1 - g) * rel; lo[i] = g; }
+      for (let i = 0; i < n; i++) { s += lo[i] - (i >= look ? lo[i - look] : 1); const k = s / look; if (i >= look) chs.forEach((x, c) => { out[c][i - look] = x[i - look] * gain * k; }); } for (let i = Math.max(0, n - look); i < n; i++) chs.forEach((x, c) => { out[c][i] = x[i] * gain * lo[n - 1]; });
+      const got = lufs(out, sr); if (Math.abs(target - got) < 0.4 || pass) break; gain *= db2a(clamp(target - got, -3, 3));
+    }
+    for (const x of out) for (let i = 0; i < n; i++) if (x[i] > top) x[i] = top; else if (x[i] < -top) x[i] = -top; return out;
   }
 
   /* ---------- files ---------- */
@@ -560,5 +611,5 @@
   function hit(x, sr, s) { let pk = 1e-6; for (const v of x) if (Math.abs(v) > pk) pk = Math.abs(v); const d = new Int16Array(x.length), k = 32767 / pk; for (let j = 0; j < x.length; j++) d[j] = x[j] * k; s.data = d; s.sr = sr; s.gain = 0.9 / 32767; return s; }
   const notesFrom = perf => perf.phrases.flatMap(p => p.notes.map(e => ({ t: p.t + e.a / FPS, d: (e.b - e.a) / FPS, midi: Math.round(e.midi), vel: clamp(0.85 + e.rel / 40, 0.2, 1) })));
 
-  return { SR, FPS, NB, SCALES, rate, pump, findTempo, trackPitch, phrases, notesOf, tuningOffset, guessKey, keyOfNotes, fitKey, shape, plan, render, renderNotes, renderVoice, renderHits, beatbox, triads, chordTones, suggestChords, playChords, playBass, notesFrom, analyseNote, learnNotes, learn, roomIR, level, wav, midi, open, sample, hit, hz, midiOf, resample, smooth, pct };
+  return { SR, FPS, NB, SCALES, db2a, rate, pump, groove, lufs, finish, colour, findTempo, trackPitch, phrases, notesOf, tuningOffset, guessKey, keyOfNotes, fitKey, shape, plan, render, renderNotes, renderVoice, renderHits, beatbox, triads, chordTones, suggestChords, playChords, playBass, notesFrom, analyseNote, learnNotes, learn, roomIR, level, wav, midi, open, sample, hit, hz, midiOf, resample, smooth, pct };
 });

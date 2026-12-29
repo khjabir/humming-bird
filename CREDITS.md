@@ -26,7 +26,7 @@ Thank you to everyone here for sharing their playing.
 | Studio drums | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | CC0 | Four microphones mixed to one |
 | Tabla | [Tabla strokes](https://zenodo.org/records/4327350), Subodh Deolekar | CC BY 4.0 | Trimmed |
 | Synth lead, square lead, warm pad, synth bass | Made for Humming Bird | MIT | |
-| Club drums, trap drums, super saws, synth pluck, air pad, cowbell synth, 808, wobble and growl bass, and every drop and effect | Made for Humming Bird in `public/engine/club.js`, without recordings | MIT | |
+| Club, trap, dusty and film drums, super saws, synth pluck, air pad, cowbell synth, 808, wobble and growl bass, and every drop and effect | Made for Humming Bird in `public/engine/club.js`, without recordings | MIT | |
 
 ## Software and type
 

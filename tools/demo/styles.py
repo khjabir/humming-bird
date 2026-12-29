@@ -1,4 +1,4 @@
-"""Renders the website's "same hum in 12 styles" demos through the real studio.
+"""Renders the website's "same hum in 16 styles" demos through the real studio.
 Usage: python3 tools/demo/styles.py      Needs Python Playwright with Chromium, and ffmpeg."""
 import base64, functools, http.server, os, subprocess, sys, tempfile, threading
 from playwright.sync_api import sync_playwright
@@ -16,9 +16,9 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 MAKE = """async id => {
   const A = await import('./js/arrange.js'), P = await import('./js/player.js');
   await A.applyStyle(id); await hb.idle();
-  if (!['lofi', 'band'].includes(id)) A.addBit({ bit: 'boom' }, 0); await hb.idle();
-  const r = await P.bounce(44100), n = r.channels[0].length, x = new Int16Array(n * 2);
-  for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) x[i * 2 + k] = r.channels[k][i] * 32767;
+  if (Catalog.STYLES.find(s => s.id === id).group === 'Dance') A.addBit({ bit: 'boom' }, 0); await hb.idle();
+  const r = await P.bounce(44100), n = r.channels[0].length, x = new Int16Array(n * 2), even = Engine.db2a(-14 - Engine.lufs(r.channels, 44100));     // equally loud, so only the style differs
+  for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) x[i * 2 + k] = Math.max(-1, Math.min(1, r.channels[k][i] * even)) * 32767;
   hb.change(s => { for (const t of s.tracks) if (t.clips) t.clips = t.clips.filter(c => c.by); s.tracks = s.tracks.filter(t => !t.clips || t.clips.length); });
   const u = new Uint8Array(x.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s);
 }"""
