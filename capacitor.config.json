@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.khjabir.hummingbird",
+  "appName": "Humming Bird",
+  "webDir": "public",
+  "backgroundColor": "#EAF6F0",
+  "server": { "appStartPath": "/studio/index.html" },
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never", "preferredContentMode": "mobile" }
+}

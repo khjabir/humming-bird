@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Humming Bird studio</title>
+<meta name="description" content="Hum or sing tunes, turn them into real instruments, stack them and finish a song. Free, private and right in your browser.">
+<meta name="theme-color" content="#EAF6F0" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0A2A25" media="(prefers-color-scheme:dark)">
+<link rel="icon" href="../brand/favicon.svg" type="image/svg+xml"><link rel="icon" href="../brand/favicon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="../brand/apple-touch-icon.png"><link rel="manifest" href="../manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Humming Bird"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preload" href="../fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../shared/base.css"><link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<main id="home" hidden></main>
+<main id="room" hidden></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:2rem">The studio needs JavaScript to turn your voice into music.</p></noscript>
+<script src="../engine/engine.js"></script><script src="../shared/catalog.js"></script><script src="../shared/bird.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

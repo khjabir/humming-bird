@@ -1,0 +1,31 @@
+{
+  "name": "humming-bird",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hum or sing tunes, turn them into real instruments, stack them and finish a song.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/khjabir/humming-bird.git"
+  },
+  "scripts": {
+    "start": "node tools/serve.js",
+    "test": "node tools/test/engine.test.js",
+    "sync": "cap sync",
+    "android": "cap sync android && cap open android",
+    "ios": "cap sync ios && cap open ios"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/share": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

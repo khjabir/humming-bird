@@ -1,0 +1,7 @@
+android
+ios
+tools
+docs
+node_modules
+*.command
+*.md

@@ -1,63 +1,135 @@
-# Musix
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/brand/logo-night.svg">
+    <img src="public/brand/logo.svg" alt="Humming Bird" width="560">
+  </picture>
+</p>
 
-Hum or sing a tune, pick an instrument, and hear your melody played on it. Slides, vibrato and gamakas carry over.
+<p align="center"><b>Hum a tune. Hear the band.</b><br>Turn your voice into 56 real instruments, stack your tunes, add a beat and chords, and finish a song.<br>Free, open source, and everything happens on your device.</p>
 
-Everything runs on your own computer. No account, no internet and no upload.
+![The website: a hummingbird flying along a melody](docs/website.webp)
 
-## Start it
+| Record | Pick an instrument | Tune it |
+|---|---|---|
+| ![The bird follows your pitch while you hum](docs/studio-record.webp) | ![Instruments grouped by family](docs/studio-sound.webp) | ![Auto-tune and harmonies](docs/studio-tune.webp) |
 
-Double-click **Start Musix.command**. It opens Musix in your browser; keep the small Terminal window open while you use it.
-You can also double-click `index.html` in Chrome, but Safari may refuse the microphone that way.
+![The studio on a computer](docs/studio-desktop.webp)
 
-1. Press **Record**, hum, press **Stop**.
-2. Pick an instrument.
-3. Press **Play**, or **Save as WAV**.
+## What it does
 
-Use headphones or a quiet room, stay close to the microphone, and hum one note at a time (no chords, no backing music).
+- **Hum or sing into any instrument.** Slides, vibrato, loudness and gamakas carry over. 56 instruments: nadaswaram, sitar, veena, bansuri, sarangi, shehnai, harmonium, strings, winds, brass, guitars, keys, mallets, choir and synths.
+- **Stack up to 16 tracks.** Record again over what you have, repeat and drag parts, and play them together.
+- **Keep your own voice, tuned.** From “as I sang it” to gently in tune to full robot.
+- **Harmonies in one tap.** Thirds, fifths and octaves that stay inside your key.
+- **Beats.** 17 patterns, from rock and hip-hop to keherwa, dadra and teentaal, on four kits including real tabla. Edit any step, or beatbox your own.
+- **Chords and bass that fit.** The app listens to your tune, suggests a chord for each bar and plays them. Change any of them.
+- **Ragas and scales.** Mohanam, Hindolam, Hamsadhwani, Kalyani, Kharaharapriya and Mayamalavagowla next to major and minor.
+- **Timing help.** It finds your tempo from the humming, can pull notes onto the beat, and lets you change the tempo afterwards.
+- **A real mixer.** Volume, left and right, room, tone, mute and solo, all instant.
+- **Add your own instrument** from a recording of it playing alone (bowed and blown instruments).
+- **Save** as WAV, MIDI, or a project copy you can open on another device. Undo, autosave and offline use are built in.
 
-## Controls
+## Run it on your computer
 
-- **Pull to pitch**: moves shaky notes onto pitch but keeps slides and gamakas.
-- **Added expression**: 0 copies you exactly. Higher adds vibrato on held notes and soft slides in.
-- **Scale or raga** and **Key (Sa)**: holds notes to a scale. Auto finds the key.
-- **Octave**: Musix already moves you into the instrument's range. This goes further.
+On a Mac, double-click **Start Humming Bird.command**. Or, with [Node.js](https://nodejs.org) installed:
 
-## Add an instrument
+```bash
+npm start
+```
 
-Give Musix 30 seconds to 3 minutes of one instrument playing alone and it learns the sound. No drums or singing.
-A soft tanpura or sruti box is fine if there are gaps between phrases: Musix measures it there and takes it out.
-Blown and bowed instruments work best. Use your own recording, or one you have permission to use.
-Added instruments are kept in that browser on that computer.
+Then open <http://localhost:4321>. There is nothing to install or build. The microphone needs `localhost` or `https`.
 
-## Before you sell or monetise anything
+## Host it on Vercel
 
-**Nadaswaram and sarangi are for non-commercial use only** (CC BY-NC 4.0). Everything else allows commercial use.
-To make a version without them, delete `instruments/nadaswaram.js` and `instruments/sarangi.js` and their two entries at the top of `app.js`.
+The site is plain files in `public/`, and `vercel.json` already has the settings.
+
+1. Push this repository to GitHub.
+2. In Vercel choose **Add New, Project**, import the repository and press **Deploy**. Leave every setting as it is.
+3. Open the address Vercel gives you. The website is at `/` and the studio at `/studio/`.
+
+Or from a terminal: `npx vercel --prod`.
+
+**About the free Hobby plan.** It is for [personal, non-commercial use](https://vercel.com/docs/limits/fair-use-guidelines) and has a [monthly transfer allowance](https://vercel.com/docs/plans/hobby). This project uses no functions, database or build time. The studio itself is about 0.3 MB. A sound is downloaded only when someone picks it (half a megabyte on average) and is then kept on their device, so visits stay cheap.
+
+After the first deploy, put your full address in the `og:image` line of `public/index.html` so link previews show the picture.
+
+## Build the phone apps
+
+The iPhone and Android projects are in `ios/` and `android/`, made with [Capacitor](https://capacitorjs.com). They hold the same files as the website, with microphone permission, icons and launch screens set up. All sounds are inside the app, so it works offline from the start.
+
+You need Node.js 24 or later, plus [Android Studio](https://developer.android.com/studio) for Android or a Mac with [Xcode](https://developer.apple.com/xcode/) for iPhone.
+
+```bash
+npm install
+npm run android    # copies the files in and opens Android Studio, then press Run
+npm run ios        # copies the files in and opens Xcode, choose your team, then press Run
+```
+
+Run `npm run sync` after changing anything in `public/`. The app ID is `io.github.khjabir.hummingbird`; change it in `capacitor.config.json` and the two projects before publishing under another name.
+
+No store account? On the website, use **Add to Home Screen** (iPhone, Share menu) or **Install app** (Android, computer). It opens full screen and works offline.
 
 ## How it works
 
-`engine.js` has no dependencies.
+```
+your voice ─▶ pitch and loudness, 200 times a second
+           ─▶ phrases, notes, tuning, key and tempo
+           ─▶ your choices: auto-tune, scale, harmony, snap to beat
+           ─▶ the instrument
+```
 
-1. **Listen**: pitch (YIN candidates, then a Viterbi path) and loudness, 200 times a second.
-2. **Shape**: phrases, notes, tuning, scale correction and expression.
-3. **Play**:
-   - Bowed and blown instruments are rebuilt from the harmonics and breath noise measured in real notes, at two pitches and up to two loudness levels at a time, so any pitch in between can be played.
-   - Struck and plucked instruments play the real recordings. Veena, sitar, guitar and zither bend with your voice.
-
-| File | What it is |
+| Kind of instrument | How it is played |
 |---|---|
-| `index.html`, `style.css`, `app.js` | The app |
-| `engine.js` | Pitch tracking and instrument sound |
-| `instruments/` | 25 instruments. 21 come from 524 single-note recordings, 4 from solo performances |
-| `tools/build-instruments.js` | Rebuilds the 21 from the original sample sets |
-| `tools/build-learned.js`, `tools/plucks.js` | Rebuild nadaswaram, sarangi, bansuri and veena from their recordings |
-| `SOURCES.md` | Where each sound came from, and its licence |
+| Bowed, blown and sung | Real notes were measured every 10 ms: up to 96 partials, breath and bow noise, attack and flutter. The engine rebuilds that sound along your melody. |
+| Plucked and struck | Real recordings, struck again on each of your notes and bent as you slide. |
+| Your own voice | Your recording moved onto pitch in tiny overlapping grains, so vowels keep their shape. |
+| Drums | Real recordings with several loudness levels. |
 
-## Known limits
+Measured on the test singers: pitch follows the voice within 5 cents (a twentieth of a semitone) on every sustained instrument. Auto-tune brings a take that was 27 cents off to 3 cents at its natural setting and 1 cent at “robot”.
 
-- One melody at a time. It cannot split chords or a full song.
-- It renders after you stop. It is not live.
-- The shehnai has only six distinct recorded notes, so it is less detailed than the violin or flute.
-- The nadaswaram comes from an old tape that loses treble above about 3.5 kHz. That treble is restored by an estimate.
-- The bansuri recordings are 22 kHz, so its breath is softer than in life.
-- The veena has 12 plucks from D sharp 2 to F 4. Notes further away are stretched from the nearest one.
+### Light on memory
+
+- Work happens in a background worker, so the screen stays smooth. Changing an instrument takes 0.1 to 0.4 seconds.
+- A sound file loads when it is picked, and only the recordings your notes need are unpacked. Instruments you stop using are dropped.
+- Volume, pan, tone and room are live audio nodes and never need a new render. A repeated part or a beat is stored once.
+- A six-track, nine-second example used 9 MB for its audio.
+
+## What it is made with
+
+No framework and no build step: HTML, CSS and JavaScript modules.
+
+| Part | Tech |
+|---|---|
+| Sound engine | Own JavaScript, no dependencies: YIN pitch detection with a Viterbi path, additive resynthesis, PSOLA voice tuning |
+| Studio | Web Audio, AudioWorklet, Web Workers, Canvas, IndexedDB |
+| Website | Canvas and CSS, [Lenis](https://github.com/darkroomengineering/lenis) for smooth scrolling |
+| Offline | Service worker and web app manifest |
+| Phone apps | [Capacitor](https://capacitorjs.com) 9 |
+| Typeface | [Anek Latin](https://github.com/EkType/Anek) by Ek Type |
+
+```
+public/            everything that is served
+  index.html         the website (site.css, site.js)
+  studio/            the app
+  engine/            the sound engine and its worker
+  sounds/            one .hum file per instrument or kit
+  shared/            instrument list, icons, the animated bird, base styles
+  demo/ brand/ fonts/ vendor/
+android/  ios/     phone apps
+tools/             building sounds, logo and demo audio, tests, local server
+docs/              pictures for this page
+```
+
+`npm test` checks the engine and every instrument (needs [ffmpeg](https://ffmpeg.org)). `python3 tools/brand.py` redraws the logo in every size.
+
+## Privacy
+
+Recordings and songs stay in your browser or app. There is no server, account, tracking or advert. Clearing the browser’s site data deletes your songs, so save a project copy of anything you care about.
+
+## Licences and thanks
+
+The code is [MIT](LICENSE). The sounds belong to the people who recorded and shared them, and keep their own licences. [CREDITS.md](CREDITS.md) lists every one.
+
+> **Two instruments are for non-commercial use only.** The nadaswaram (Dr. Sheik Chinna Moulana) and sarangi (Ustad Sarwar Hussain Khan) come from CC BY-NC recordings. That suits a personal project on Vercel’s Hobby plan. To use Humming Bird commercially, first remove them: delete their lines and credits in `public/shared/catalog.js`, the nadaswaram line in `public/site.js`, and their files in `public/sounds/` and `public/demo/`.
+
+Songs you make are yours. If you publish one, credit the players whose sounds are marked CC BY, and keep it non-commercial if it uses the nadaswaram or sarangi.

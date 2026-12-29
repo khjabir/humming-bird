@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Humming Bird: hum a tune, hear the band</title>
+<meta name="description" content="Hum or sing, and hear it as a violin, a sitar, a trumpet or a whole arrangement. Stack tunes, auto-tune, add beats and chords, and save a finished song. Free, open source and private: everything happens on your device.">
+<meta name="theme-color" content="#FFC629">
+<link rel="icon" href="brand/favicon.svg" type="image/svg+xml"><link rel="icon" href="brand/favicon-32.png" sizes="32x32"><link rel="apple-touch-icon" href="brand/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest">
+<meta property="og:title" content="Humming Bird"><meta property="og:description" content="Hum a tune. Hear the band."><meta property="og:type" content="website"><meta property="og:image" content="brand/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="shared/base.css"><link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="nav" id="nav">
+  <a class="brand" href="#top" aria-label="Humming Bird, top of the page"><img src="brand/icon.svg" alt="" width="44" height="44"><b>Humming Bird</b></a>
+  <nav aria-label="Page"><a href="#how">How it works</a><a href="#stack">Stacking</a><a href="#instruments">Instruments</a><a href="#thanks">Credits</a></nav>
+  <a class="cta small" href="studio/">Open the studio</a>
+</header>
+<div id="friend" aria-hidden="true"></div>
+<main id="main">
+
+<section class="hero" id="top" data-scene="hero">
+  <h1>Hum a tune.<br>Hear the band.</h1>
+  <div class="intro"><p>Humming Bird turns your voice into 56 real instruments. Stack your tunes, add a beat and finish a song, all in your browser.</p><div class="go"><a class="cta" href="studio/">Open the studio</a><a class="cta line" href="studio/?do=demo">See an example song</a></div></div>
+  <div class="ribbon"><canvas id="ribbon" aria-hidden="true"></canvas></div>
+  <div class="deck"><button class="playbtn" id="heroPlay" type="button" aria-label="Play the demo"></button><div class="deckt"><p id="heroSay">One singer, 13 seconds. Press play, then change who is playing.</p><div class="picks" id="heroPicks" role="group" aria-label="Hear the same tune as"></div></div></div>
+</section>
+
+<section class="how" id="how" data-scene="how">
+  <div class="stick"><canvas id="story" aria-hidden="true"></canvas>
+    <ol class="beats"><li><h2>You hum.</h2><p>Into any phone or laptop. In tune or not, words or no words.</p></li><li><h2>It finds the melody.</h2><p>Pitch and loudness, 200 times a second. Every slide, scoop and wobble is kept.</p></li><li><h2>It settles on the notes.</h2><p>Nudged a little, locked to the key, or left exactly as you sang it. You choose.</p></li><li><h2>It plays like the real thing.</h2><p>Bow, breath and pluck are measured from recordings of real players, then performed your way.</p></li></ol></div>
+</section>
+
+<section class="stack" id="stack" data-scene="stack">
+  <div class="shead"><h2>One voice. Seven parts.</h2><p>Hum again on top of what you have. This is a single singer’s take of “Row, row, row your boat”, stacked as a round. Switch the parts on, one at a time.</p></div>
+  <div class="mixer" id="mixer"><div class="mbar"><button class="playbtn" id="stackPlay" type="button" aria-label="Play the round"></button><p id="stackSay">Starts with the violin</p><button class="cta line" id="stackAll" type="button">Bring everyone in</button></div><div class="lanes" id="lanes"><i class="mhead" id="mhead"></i></div></div>
+</section>
+
+<section class="tune" id="tune" data-scene="tune">
+  <div class="shead"><h2>As sung, in tune, or full robot.</h2><p>It works on your own voice too. Drag, and listen to the same recording change.</p></div>
+  <div class="tuner"><canvas id="tuner" aria-hidden="true"></canvas><label class="sr" for="pull">Auto-tune</label><input type="range" id="pull" min="0" max="2" step="0.01" value="0"><div class="tends"><span>As sung</span><span>In tune</span><span>Robot</span></div><button class="cta line" id="tunePlay" type="button">Play the voice</button></div>
+</section>
+
+<section class="insts" id="instruments" data-scene="insts">
+  <div class="shead"><h2>56 instruments and four drum kits. Tap one.</h2><p id="instSay">Built from recordings of real players and real instruments, plus a few honest synths. You can also teach it an instrument of your own.</p></div>
+  <div id="gallery"></div>
+</section>
+
+<section class="more" id="features" data-scene="more">
+  <h2>Everything a song needs</h2>
+  <dl id="feats">
+    <div><dt>Beats</dt><dd>Seventeen patterns from rock and hip-hop to keherwa and teentaal, on real drums and real tabla. Edit every step.</dd></div>
+    <div><dt>Beatbox</dt><dd>“Boom, ts, ka” into the microphone becomes kick, hat and snare, ready to edit.</dd></div>
+    <div><dt>Chords</dt><dd>It listens to your tune and suggests chords that fit. Pick who plays them, and add a bass line that follows.</dd></div>
+    <div><dt>Harmony</dt><dd>One tap adds a third, a fifth or an octave to any tune, always inside your key.</dd></div>
+    <div><dt>Ragas</dt><dd>Mohanam, Hindolam, Hamsadhwani and more next to major and minor. Gamakas survive the trip.</dd></div>
+    <div><dt>Mixing</dt><dd>Volume, left and right, tone and room for every part. Changes are instant.</dd></div>
+    <div><dt>Saving</dt><dd>WAV for sharing, MIDI for GarageBand and Ableton, and a project copy to carry on elsewhere.</dd></div>
+  </dl>
+</section>
+
+<section class="pocket" id="pocket" data-scene="pocket">
+  <div class="phone" id="phone"><img src="brand/screen.webp" alt="The studio on a phone: seven coloured tracks with a hummingbird marking the beat" width="390" height="844" loading="lazy"></div>
+  <div><h2>On your phone. Only on your phone.</h2><p>Your voice never leaves the device. There is no account, no upload and no advert. Once a sound has been used, it works without a connection.</p><p>Add it to your home screen from the browser, or build the iPhone and Android apps from the same code.</p><a class="cta" href="studio/">Open the studio</a></div>
+</section>
+
+<section class="thanks" id="thanks" data-scene="thanks">
+  <h2>Thanks to the players</h2>
+  <p class="lead">These sounds exist because people chose to share them.</p>
+  <ul id="credits"></ul>
+  <p>The code is open source under the MIT licence. The nadaswaram and sarangi recordings are for non-commercial use only. <a href="https://github.com/khjabir/humming-bird">Read the code on GitHub</a>, where every source, licence and method is written down.</p>
+</section>
+
+<section class="last" id="last" data-scene="last"><h2>What’s in your head?</h2><p>Hum it before it flies away.</p><a class="cta big" id="perch" href="studio/">Open the studio</a><footer><span>Humming Bird, free and open source</span><a href="https://github.com/khjabir/humming-bird">GitHub</a><a href="#thanks">Credits</a></footer></section>
+</main>
+<script src="shared/catalog.js"></script><script src="shared/bird.js"></script><script src="demo/ribbon.js"></script><script src="vendor/lenis.min.js"></script><script src="site.js"></script>
+</body>
+</html>

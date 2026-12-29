@@ -1,2 +1,5 @@
-.DS_Store
 node_modules/
+.vercel/
+.DS_Store
+*.log
+__pycache__/
