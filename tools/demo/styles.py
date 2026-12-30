@@ -1,4 +1,4 @@
-"""Renders the website's "same hum in 16 styles" demos through the real studio.
+"""Renders the website's "same hum in 19 styles" demos through the real studio.
 Usage: python3 tools/demo/styles.py      Needs Python Playwright with Chromium, and ffmpeg."""
 import base64, functools, http.server, os, subprocess, sys, tempfile, threading
 from playwright.sync_api import sync_playwright

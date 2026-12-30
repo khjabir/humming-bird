@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<p align="center"><b>Hum a tune. Hear the band.</b><br>Turn your voice into 63 instruments, pick a style, make it a full song and give it a final polish. No music background needed.<br>Free, open source, and everything happens on your device.</p>
+<p align="center"><b>Hum a tune. Hear the band.</b><br>Turn your voice into 63 instruments, pick a style, make it a full song, then send it as a video or a link. No music background needed.<br>Free, open source, and everything happens on your device.</p>
 
 ![The website: a hummingbird flying along a melody](docs/website.webp)
 
@@ -15,28 +15,39 @@
 
 | Pick a style | Final polish | Save |
 |---|---|---|
-| ![Sixteen ready-made styles](docs/studio-styles.webp) | ![Six finishes with a before and after](docs/studio-polish.webp) | ![Four sound qualities and separate parts](docs/studio-save.webp) |
+| ![Nineteen ready-made styles](docs/studio-styles.webp) | ![Six finishes with a before and after](docs/studio-polish.webp) | ![Four sound qualities and separate parts](docs/studio-save.webp) |
+
+| Fix a wrong note | Save as a video | Learn it in a minute, in Malayalam too |
+|---|---|---|
+| ![Each note is a bar you can drag](docs/studio-notes.webp) | ![The hummingbird flies along your tune](docs/video.webp) | ![The guided tour in Malayalam](docs/studio-tour.webp) |
 
 ![A short hum, arranged into a full song](docs/studio-desktop.webp)
 
 ## What it does
 
 - **Hum or sing into any instrument.** It plays your tune the way a musician would: on the note, with its own vibrato, in the shape of your phrasing. Slides and gamakas carry over, the shake in an untrained voice does not. Want every wobble? Move the dial to “As I sang it”. 63 instruments: nadaswaram, sitar, veena, bansuri, sarangi, shehnai, harmonium, strings, winds, brass, guitars, keys, mallets, choir and synths.
-- **16 ready-made styles, each in several versions.** Lo-fi, jazz café, calm, house, festival, future bass, trap, dubstep, drum and bass, phonk, eighties, reggaeton, desi dance, live band, film score and devotional. One tap adds a band in your tune’s key, close to your speed. “Another version” swaps the players and chords.
+- **Learn it in a minute.** A guided tour lights up one button at a time and says what it does. The **Guide** button brings any of it back whenever you need it.
+- **Three ideas after your first hum.** Hear your tune in three styles, tap the one you like, or keep just your tune.
+- **Fix a wrong note.** Every note is a bar. Drag it up or down, make it longer or shorter, delete it, or add the one you missed. “Put back what I sang” undoes the lot.
+- **Sing the words.** Sing over the band in your own voice. Background noise is taken out, the notes are tuned, the voice is polished, and one tap adds two backing singers.
+- **19 ready-made styles, each in several versions.** Lo-fi, jazz café, calm, film song, mappila, chenda melam, desi dance, devotional, house, festival, future bass, trap, dubstep, drum and bass, phonk, eighties, reggaeton, live band and film score. One tap adds a band in your tune’s key, close to your speed. “Another version” swaps the players and chords.
 - **Start with a band.** No tune yet? Tap a style on the first page and hum over it. If you sing along, the band keeps its speed, and its key and chords too when your tune fits them.
-- **Make it a full song.** One tap arranges a short tune into intro, build-up, drop, break and drop, with the rises and booms in place. One tap goes back.
+- **Make it a full song.** One tap arranges a short tune into an intro, a verse or build-up, a chorus or drop, a solo on another instrument and a real ending. The last round adds harmony and small changes to the tune, the way players do. One tap goes back.
 - **Final polish.** Balanced, punchy, clear, warm tape or lo-fi tape, with a “how much” slider. Before and after are compared at the same loudness, so louder never passes for better.
 - **Balance.** Each part’s loudness is measured and set so your tune sits on top. One tap does it again after your own changes.
 - **Drops and effects.** 18 rises, rolls, booms, fills, sparkles, vinyl crackle and rain. Tap to hear, tap to add at the suggested bar, drag to move. You can add your own loops and sounds too.
 - **Stack up to 16 tracks.** Record again over what you have, repeat and drag parts, and play them together.
 - **Keep your own voice, tuned.** From “as I sang it” to gently in tune to full robot.
 - **Harmonies in one tap.** Thirds, fifths and octaves that stay inside your key.
-- **Beats with a drummer.** 29 patterns, from rock, swing and trap to keherwa, dadra and teentaal, on eight kits including real tabla. Choose how busy the drummer is, how human the timing feels, and how often there is a fill. Edit any step, or beatbox your own.
+- **Beats with a drummer.** 35 patterns, from rock, swing and trap to keherwa, teentaal, thayambaka, panchari and oppana, on ten kits including real tabla, chenda melam and daf. Choose how busy the drummer is, how human the timing feels, and how often there is a fill. Edit any step, or beatbox your own.
 - **Chords and bass that fit.** The app listens to your tune, suggests a chord for each bar and plays them plain, rich or jazzy. Change any of them.
 - **Ragas and scales.** Mohanam, Hindolam, Hamsadhwani, Kalyani, Kharaharapriya and Mayamalavagowla next to major and minor.
 - **Timing help.** It finds your tempo from the humming, can pull notes onto the beat, and lets you change the tempo afterwards.
 - **A real mixer.** Volume, left and right, room, echo, tone, mute and solo, all instant.
 - **Add your own instrument** from a recording of it playing alone (bowed and blown instruments).
+- **Save as a video.** The hummingbird flies along your tune with your song’s name on it. Upright for Reels, Shorts and WhatsApp Status, or square. Made on your device, 15 seconds to the whole song.
+- **Share by link.** A friend opens the whole song, adds a part and sends it back. The song is inside the link itself, so nothing is uploaded or stored.
+- **English, Malayalam, Hindi and Tamil.** Tap the globe on the first page.
 - **Save** as MP3, WAV up to 24-bit and 96 kHz, separate parts (every instrument in its own file, for BandLab, GarageBand or any studio), MIDI, or a project copy you can open on another device. Undo, autosave and offline use are built in.
 
 ## Run it on your computer
@@ -59,9 +70,9 @@ The site is plain files in `public/`, and `vercel.json` already has the settings
 
 Or from a terminal: `npx vercel --prod`.
 
-**About the free Hobby plan.** It is for [personal, non-commercial use](https://vercel.com/docs/limits/fair-use-guidelines) and has a [monthly transfer allowance](https://vercel.com/docs/plans/hobby). This project uses no functions, database or build time. The studio itself is about 0.6 MB. A sound is downloaded only when someone picks it (half a megabyte on average) and is then kept on their device, so visits stay cheap.
+**About the free Hobby plan.** It is for [personal, non-commercial use](https://vercel.com/docs/limits/fair-use-guidelines) and has a [monthly transfer allowance](https://vercel.com/docs/plans/hobby). This project uses no functions, database or build time. The studio itself is about 0.7 MB. A sound is downloaded only when someone picks it (half a megabyte on average) and is then kept on their device, so visits stay cheap.
 
-After the first deploy, put your full address in the `og:image` line of `public/index.html` so link previews show the picture.
+After the first deploy, put your full address in the `og:image` line of `public/index.html` so link previews show the picture. If you build the phone apps, put it in `SITE` at the top of `public/studio/js/link.js` too, so that songs shared from the app open on your website.
 
 ## Build the phone apps
 
@@ -115,14 +126,26 @@ Your own voice is handled separately. Auto-tune brings a take that was 27 cents 
 
 ### The club sounds
 
-The club, trap, dusty and film drums, seven synths and all drops and effects are worked out by `public/engine/club.js`, note by note, with no recordings inside. That keeps them tiny (about 25 KB for everything) and free to use in any song. They are original sounds in the spirit of electronic music channels such as NCS. No NCS music is included: [its policy](https://ncs.io/usage-policy) allows its tracks in videos and streams, but not releasing or changing them.
+The club, trap, dusty, film, Kerala and daf drums, seven synths and all drops and effects are worked out by `public/engine/club.js`, note by note, with no recordings inside. That keeps them tiny (about 30 KB for everything) and free to use in any song. They are original sounds in the spirit of electronic music channels such as NCS. No NCS music is included: [its policy](https://ncs.io/usage-policy) allows its tracks in videos and streams, but not releasing or changing them.
 
 ### Light on memory
 
 - Work happens in a background worker, so the screen stays smooth. Changing an instrument takes 0.1 to 0.4 seconds.
 - A sound file loads when it is picked, and only the recordings your notes need are unpacked. Instruments you stop using are dropped.
 - Volume, pan, tone and room are live audio nodes and never need a new render. A repeated part or a beat is stored once.
-- Chords and bass that come round again are made once and repeated. A two-and-a-half-minute song with ten tracks used 62 MB for its audio.
+- Chords and bass that come round again are made once and repeated. A two-and-a-half-minute song with 14 tracks used 70 MB for its audio.
+
+### Songs in a link
+
+Instruments only need your notes, not your recording. The pitch line of each hum is kept as a few straight strokes, packed with the settings and squeezed, so a two-minute song with a dozen parts becomes a link of about 3,000 characters. The part after `#` never leaves the browser. Three things do not fit: your recorded voice (a flute plays that part), instruments you taught it, and sounds from your files. A project copy carries those.
+
+### Videos
+
+Where the browser has WebCodecs (Chrome, Edge and recent Safari), each picture is drawn and encoded one by one into an MP4 with H.264 video. Elsewhere the page films the song while it plays, which gives a WebM file in Firefox.
+
+### Another language
+
+Every phrase is in `tools/lang/phrases.txt`, one line each: English, Malayalam, Hindi, Tamil. Correct a line, run `node tools/lang/build.js`, and it is in the app. The first translations were written with the help of AI, so corrections from native speakers are very welcome.
 
 ## What it is made with
 
@@ -133,11 +156,12 @@ No framework and no build step: HTML, CSS and JavaScript modules.
 | Sound engine | Own JavaScript, no dependencies: YIN pitch detection with a Viterbi path, additive resynthesis, PSOLA voice tuning |
 | Studio | Web Audio, AudioWorklet, Web Workers, Canvas, IndexedDB |
 | MP3 | [LAME](https://lame.sourceforge.net), as [lamejs](https://github.com/zhuker/lamejs), loaded only when you save an MP3 |
+| Video | WebCodecs and [mp4-muxer](https://github.com/Vanilagy/mp4-muxer), loaded only when you save a video |
 | Website | Canvas and CSS, [Lenis](https://github.com/darkroomengineering/lenis) for smooth scrolling |
 | The 3D bird | Own WebGL 2 renderer, 10 KB, no library or model file |
 | Offline | Service worker and web app manifest |
 | Phone apps | [Capacitor](https://capacitorjs.com) 9 |
-| Typeface | [Anek Latin](https://github.com/EkType/Anek) by Ek Type |
+| Typeface | [Anek](https://github.com/EkType/Anek) by Ek Type, in Latin, Malayalam, Devanagari and Tamil |
 
 ```
 public/            everything that is served
@@ -148,11 +172,11 @@ public/            everything that is served
   shared/            instrument list, icons, the animated bird, base styles
   demo/ brand/ fonts/ vendor/
 android/  ios/     phone apps
-tools/             building sounds, logo and demo audio, tests, local server
-docs/              pictures for this page
+tools/             building sounds, logo, demo audio and languages, tests, local server
+docs/              pictures for this page, and a test sheet for trying it with friends
 ```
 
-`npm test` checks the engine and every instrument (needs [ffmpeg](https://ffmpeg.org)). `python3 tools/brand.py` redraws the logo in every size.
+`npm test` checks the engine and every instrument (needs [ffmpeg](https://ffmpeg.org)). `python3 tools/brand.py` redraws the logo in every size. [docs/TESTING.md](docs/TESTING.md) is a ten-minute sheet for trying the app on real phones with real people.
 
 ## The bird
 
@@ -166,7 +190,7 @@ The logo and the flying bird are the same bird. Its emerald body, ruby throat an
 
 ## Privacy
 
-Recordings and songs stay in your browser or app. There is no server, account, tracking or advert. Clearing the browser’s site data deletes your songs, so save a project copy of anything you care about.
+Recordings and songs stay in your browser or app. There is no server, account, tracking or advert. A shared link holds the song’s notes and settings, never your recordings, and only the people you send it to have it. Clearing the browser’s site data deletes your songs, so save a project copy of anything you care about.
 
 ## Licences and thanks
 

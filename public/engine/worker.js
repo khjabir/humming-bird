@@ -21,10 +21,15 @@ async function decode(list, fill) { await Promise.all(list.filter(s => !s.data).
 const out = (r, d, ring) => { const ch = d.pump ? E.pump(r.channels, r.sr, d.beat, d.pump, d.beatAt || 0) : r.channels, to = d.rate || r.sr; return { sr: to, channels: E.rate(ch, r.sr, to, ring) }; };
 /* what the timeline needs to draw */
 const viewOf = perf => perf.phrases.map(p => { const n = Math.ceil(p.len / 4), m = new Float32Array(n), r = new Float32Array(n); for (let i = 0; i < n; i++) { m[i] = p.midi[i * 4]; r[i] = p.rel[i * 4]; } return { t: p.t, len: p.len / E.FPS, midi: m, rel: r }; });
+/* corrected notes that fall inside the trimmed take */
+const within = (o, a, b) => o.notes && (a || b) ? { ...o, notes: o.notes.filter(n => n.b > (a || 0) + 0.03 && n.a < (b || 1e9) - 0.03).map(n => ({ ...n, a: Math.max(n.a, a || 0), b: Math.min(n.b, b || 1e9) })) } : o;
 const cutTrack = (t, a, b) => { if (!a && !b) return t; const m = Float32Array.from(t.midi), d = Float32Array.from(t.db), i0 = Math.round((a || 0) * E.FPS), i1 = b ? Math.round(b * E.FPS) : t.n; for (let i = 0; i < t.n; i++) if (i < i0 || i >= i1) { m[i] = NaN; d[i] = -100; } return { ...t, midi: m, db: d }; };
 
 const CRC = Int32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n; });
+const spotless = { key: '', x: null };       // the last take with its background noise removed
+const trackOf = async take => { if (!tracks.has(take)) { const t = await ask('track', { take }); if (!t) throw new Error('gone'); tracks.set(take, t); } return tracks.get(take); };
 const ops = {
+  async notes({ take, opts, from, to }) { const t = cutTrack(await trackOf(take), from, to); return E.readNotes(t, within(opts, from, to)); },
   async analyse({ take, pcm, sr }) {
     const x = Float32Array.from(pcm, v => v / 32768), t = E.trackPitch(x, sr); tracks.set(take, t);
     const ph = E.phrases(t), key = ph.length ? E.guessKey(t) : null, notes = ph.length ? E.notesFrom(E.shape(t, { range: [0, 127], centre: 60 }, { correct: 0.75 })) : [];
@@ -33,10 +38,9 @@ const ops = {
   async put({ take, track }) { tracks.set(take, track); return true; },
   async drop({ take }) { tracks.delete(take); return true; },
   async tune(d) {
-    const { take, inst, opts, from, to } = d;
-    if (!tracks.has(take)) { const t = await ask('track', { take }); if (!t) throw new Error('gone'); tracks.set(take, t); }
-    const t = cutTrack(tracks.get(take), from, to); let r;
-    if (inst === 'voice') { const p = await ask('pcm', { take }), a = Math.round((from || 0) * p.sr), b = to ? Math.round(to * p.sr) : p.pcm.length, x = new Float32Array(p.pcm.length); for (let i = Math.max(0, a); i < b && i < x.length; i++) x[i] = p.pcm[i] / 32768; r = E.renderVoice(x, p.sr, t, opts); }
+    const { take, inst, from, to } = d; let { opts } = d;
+    const t = cutTrack(await trackOf(take), from, to); let r; opts = within(opts, from, to); if (opts.vary && inst !== 'voice') opts = { ...opts, notes: E.vary(t, { ...opts, beat: d.beat / (opts.stretch || 1) }) };
+    if (inst === 'voice') { const p = await ask('pcm', { take }), a = Math.round((from || 0) * p.sr), b = to ? Math.round(to * p.sr) : p.pcm.length, x = new Float32Array(p.pcm.length); for (let i = Math.max(0, a); i < b && i < x.length; i++) x[i] = p.pcm[i] / 32768; if (opts.clean) { if (spotless.key !== take) { spotless.key = take; spotless.x = E.cleanVoice(Float32Array.from(p.pcm, v => v / 32768), p.sr); } for (let i = 0; i < x.length; i++) x[i] = i >= a && i < b ? spotless.x[i] : 0; } r = E.renderVoice(x, p.sr, t, opts); }
     else { const m = await get(inst), perf = E.shape(t, m, opts); m.beat = d.beat; if (!perf.phrases.length) return { empty: true }; if (m.kind === 'pluck') await decode([...new Set(E.plan(m, perf).map(v => m.samples[v.s]))], E.sample); r = E.render(t, m, { perf }); trim(inst); }
     return { ...out(r, d), view: viewOf(r.perf), notes: E.notesFrom(r.perf) };
   },

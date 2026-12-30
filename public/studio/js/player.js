@@ -41,7 +41,7 @@ export function strip(g, t) {
 /* filters that open into a drop, and quieter stretches, in an arranged song */
 export function ride(g, t, at, from) {
   const S = strip(g, t), c = g.c, bar = song.now.beats * spb(), top = c.sampleRate / 2, w = Math.max(c.currentTime || 0, at + from), f = S.lp.frequency, v = S.ride.gain; if (!t.sweep && !t.dip && !S.rode) return; S.rode = true; f.cancelScheduledValues(w); v.cancelScheduledValues(w); f.setValueAtTime(top, w); v.setValueAtTime(1, w);
-  for (const [x, y, a, z] of t.sweep || []) { const X = x * bar, Y = y * bar; if (Y <= from + 0.01) continue; const u = Math.max(0, (from - X) / (Y - X)); f.setValueAtTime(a * Math.pow(z / a, u), Math.max(w, at + X)); f.exponentialRampToValueAtTime(z, at + Y); f.setValueAtTime(top, at + Y + 0.002); }
+  const L = t.sweep || []; for (const [x, y, a, z] of L) { const X = x * bar, Y = y * bar; if (Y <= from + 0.01) continue; const u = Math.max(0, (from - X) / (Y - X)); f.setValueAtTime(a * Math.pow(z / a, u), Math.max(w, at + X)); f.exponentialRampToValueAtTime(z, at + Y); if (!L.some(q => Math.abs(q[0] - y) < 0.01)) f.setValueAtTime(top, at + Y + 0.002); }          // left fully open, unless the next one starts right here
   for (const [x, y, a] of t.dip || []) { const X = x * bar, Y = y * bar; if (Y <= from + 0.01) continue; const s = Math.max(w, at + X); v.setValueAtTime(a, s); v.setValueAtTime(a, at + Y - 0.02); v.linearRampToValueAtTime(1, at + Y); }
 }
 const still = () => { if (live) for (const S of live.strips.values()) if (S.rode) { const n = ac.currentTime; S.lp.frequency.cancelScheduledValues(n); S.lp.frequency.setValueAtTime(ac.sampleRate / 2, n + 0.03); S.ride.gain.cancelScheduledValues(n); S.ride.gain.setValueAtTime(1, n + 0.03); } };

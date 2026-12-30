@@ -26,7 +26,7 @@ Thank you to everyone here for sharing their playing.
 | Studio drums | [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | CC0 | Four microphones mixed to one |
 | Tabla | [Tabla strokes](https://zenodo.org/records/4327350), Subodh Deolekar | CC BY 4.0 | Trimmed |
 | Synth lead, square lead, warm pad, synth bass | Made for Humming Bird | MIT | |
-| Club, trap, dusty and film drums, super saws, synth pluck, air pad, cowbell synth, 808, wobble and growl bass, and every drop and effect | Made for Humming Bird in `public/engine/club.js`, without recordings | MIT | |
+| Club, trap, dusty and film drums, Kerala drums (valanthala, chenda, ilathalam), daf, kolkali sticks and claps, super saws, synth pluck, air pad, cowbell synth, 808, wobble and growl bass, and every drop and effect | Made for Humming Bird in `public/engine/club.js`, without recordings | MIT | |
 
 ## Software and type
 
@@ -34,8 +34,9 @@ Thank you to everyone here for sharing their playing.
 |---|---|
 | [Lenis](https://github.com/darkroomengineering/lenis) smooth scroll | MIT |
 | [LAME](https://lame.sourceforge.net) MP3 encoder, in its JavaScript form [lamejs](https://github.com/zhuker/lamejs) (`@breezystack/lamejs` 1.2.7, unchanged) | LGPL 3.0 |
+| [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2, made smaller with esbuild | MIT |
 | [Capacitor](https://github.com/ionic-team/capacitor) | MIT |
-| [Anek Latin](https://github.com/EkType/Anek), Ek Type | SIL Open Font License 1.1 |
+| [Anek](https://github.com/EkType/Anek) Latin, Malayalam, Devanagari and Tamil, Ek Type, cut down to the letters needed | SIL Open Font License 1.1 |
 
 The logo, the icons and the 3D hummingbird were made for this project. The demo song is “Row, Row, Row Your Boat”, a traditional tune.
 

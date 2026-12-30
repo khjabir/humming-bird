@@ -2,6 +2,7 @@
 /* global Catalog, Engine */
 import { db, uid } from './db.js';
 import { run } from './engine.js';
+import { tr } from './i18n.js';
 export const song = { now: null };
 export const stems = new Map();                                 // track id -> { buffer, loop, view, notes, sig, busy }
 const subs = new Set(), stemSubs = new Set(); let undo = [], redo = [], lastKey = '', lastAt = 0, saveT = 0;
@@ -10,24 +11,26 @@ export const emit = what => subs.forEach(f => f(what));
 export const NOTES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 export const SCALE_NAMES = { major: 'Major', minor: 'Minor', harmonic: 'Harmonic minor', chromatic: 'All notes', mohanam: 'Mohanam', hindolam: 'Hindolam', hamsadhwani: 'Hamsadhwani', kalyani: 'Kalyani', kharaharapriya: 'Kharaharapriya', mayamalavagowla: 'Mayamalavagowla' };
 /* chords are spelled the way the key spells them: D♭ in F minor, C♯ in E major */
-const FLAT = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'], SHARP = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], spell = (n, s = song.now) => { const k = s && { major: s.key, minor: (s.key + 3) % 12 }[s.scale]; return (k === undefined || k === null ? NOTES : [1, 3, 5, 8, 10].includes(k) ? FLAT : [2, 4, 6, 7, 9, 11].includes(k) ? SHARP : NOTES)[n]; };
+const FLAT = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'], SHARP = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']; export const spell = (n, s = song.now) => { const k = s && { major: s.key, minor: (s.key + 3) % 12 }[s.scale]; return (k === undefined || k === null ? NOTES : [1, 3, 5, 8, 10].includes(k) ? FLAT : [2, 4, 6, 7, 9, 11].includes(k) ? SHARP : NOTES)[n]; };
 export const chordName = c => c ? spell(c.root) + ({ m: 'm', dim: '°', aug: '+' }[c.q] || '') : 'Rest';
 export const spb = () => 60 / song.now.bpm;                      // seconds per beat
 export const isTune = t => t.kind === 'tune', find = id => song.now && song.now.tracks.find(t => t.id === id);
 export const colorOf = t => t.kind === 'beat' ? Catalog.FAMILIES.Drums.color : Catalog.colorOf(t.inst);
 export const mine = new Map();                                   // instruments the person added
 export const instName = id => id === 'fx' ? 'Drops and effects' : id === 'voice' ? 'Your voice' : (Catalog.byId[id] || mine.get(id) || { name: 'Instrument' }).name;
-export const nameOf = t => t.name || instName(t.inst);
+/* parts the app adds when it builds a whole song */
+const PARTS = { solo: 'Solo', again: 'With variations', harm: 'Harmony', light: 'Light drums', endchords: 'Last chord', endbass: 'Last bass note', backing: 'Backing singers' };
+export const nameOf = t => t.name || PARTS[t.role] || instName(t.inst);
 
 /* how long things are, in beats */
 const pace = t => (t.takeBpm || song.now.bpm) / song.now.bpm, since = (t, st) => st.pace ? pace(t) / st.pace : 1;   // a tempo change counts at once, before the new sound is ready
 export const spanOf = t => { const st = stems.get(t.id); return st && st.span !== undefined ? st.span * since(t, st) / spb() : (t.span || 0); };
-export const leadOf = t => { const s = stems.get(t.id); return s && s.view && s.view[0] ? s.view[0].t * since(t, s) / spb() : 0; };
+export const leadOf = t => { let s = stems.get(t.id); if (!(s && s.view) && t.follow) s = stems.get(t.follow); return s && s.view && s.view[0] ? s.view[0].t * since(t, s) / spb() : 0; };
 export const every = t => { if (t.cycle) return t.cycle; const b = song.now.beats, a = Math.floor((t.start + leadOf(t)) / b + 0.12) * b, e = t.start + spanOf(t); return Math.max(b, Math.ceil((e - a) / b - 0.12) * b); };
 export const clipBeats = k => k.bit === 'own' ? k.len / spb() : (Catalog.bitInfo[k.bit] || { beats: 4 }).beats;
 /* a drop or fill near the end makes room for itself */
 const bitBars = () => { const s = song.now; let n = 0; for (const t of s.tracks) if (t.kind === 'bits') for (const k of t.clips) n = Math.max(n, k.bit === 'own' ? Math.ceil((k.at + clipBeats(k)) / s.beats - 0.12) : Math.floor(k.at / s.beats + 0.01) + 1); return n; };
-export const bars = () => Math.max(body(), bitBars());
+export const bars = () => { const x = song.now.sections, z = x && x[x.length - 1]; return Math.max(body(), bitBars(), z ? z.at + z.n : 0); };
 export function body() { const s = song.now, b = s.beats; let e = 0; for (const t of s.tracks) if (isTune(t)) e = Math.max(e, t.start + ((t.repeat || 1) - 1) * every(t) + spanOf(t)); return Math.max(s.bars || 0, Math.ceil(e / b - 0.12), s.tracks.length ? (e ? 1 : 4) : 0); }
 export const len = () => bars() * song.now.beats * spb();
 export const stepBeats = t => t.bars * song.now.beats / t.steps;
@@ -41,9 +44,10 @@ const clipKey = k => k.bit === 'own' ? 'own|' + k.take : [k.bit, spb().toFixed(5
 const spec = t => {
   if (t.kind === 'bits') return { op: 'bits', list: [...new Set(t.clips.map(clipKey))].sort() };
   const s = song.now, q = spb(), pump = t.pump ? { pump: t.pump, beatAt: isTune(t) ? -t.start * q : 0 } : {}, key = { key: s.key, scale: t.lock === false ? 'chromatic' : s.scale };
-  if (isTune(t)) return { op: 'tune', ...pump, beat: q, take: t.take, inst: t.inst, from: t.in || 0, to: t.out || 0, opts: { correct: t.correct, ...key, expression: t.expression, octave: t.octave || 0, harmony: t.harmony || 0, harmonyScale: s.scale === 'chromatic' ? 'major' : s.scale, stretch: (t.takeBpm || s.bpm) / s.bpm, ...(t.snap ? { snap: t.snap, grid: (t.grid || 0.5) * q, origin: t.start * q } : {}) } };
+  if (isTune(t)) return { op: 'tune', ...pump, beat: q, take: t.take, inst: t.inst, from: t.in || 0, to: t.out || 0, opts: { correct: t.correct, ...key, expression: t.expression, octave: t.octave || 0, harmony: t.harmony || 0, harmonyScale: s.scale === 'chromatic' ? 'major' : s.scale, stretch: (t.takeBpm || s.bpm) / s.bpm, ...(t.notes ? { notes: t.notes } : {}), ...(t.vary ? { vary: t.vary } : {}), ...(t.inst === 'voice' ? { clean: t.clean !== false, polish: t.polish ?? 0.6 } : {}), ...(t.snap ? { snap: t.snap, grid: (t.grid || 0.5) * q, origin: t.start * q } : {}) } };
   if (t.kind === 'beat') { const g = Engine.groove(t.lanes, t.bars, t.steps, { beat: q, beats: s.beats, swing: t.swing, feel: t.feel, late: t.late, busy: t.busy, fill: t.fill }); return { op: 'beat', kit: t.inst, hits: g.hits, secs: g.bars * s.beats * q }; }
   const n = bars(), from = Math.round(t.start / s.beats), P = (s.chords || []).length, again = P && from % P === 0 && n - from > P, ch = Array.from({ length: again ? P : Math.max(0, n - from) }, (_, i) => chordAt(i + from)), bl = s.beats * q, lo = (t.octave || 0) * 12;     // chords that come round again are made once and repeated
+  if (t.last) { const home = [Engine.triads(s.key, s.scale)[0]], long = t.last * bl; return { op: 'parts', beat: q, inst: t.inst, lanes: t.kind === 'chords' ? Engine.playChords(home, 'hold', long, s.beats, 60 + lo, { feel: 0.6 }) : Engine.playBass(home, 'hold', long, s.beats, {}).map(l => l.map(e => ({ ...e, midi: e.midi + lo }))), secs: long, every: 0 }; }      // the chord a song ends on
   const play = { rich: t.rich, feel: t.feel, late: t.late, key: s.key, scale: (Engine.SCALES[s.scale] || Engine.SCALES.major).map(d => (d + s.key) % 12) };
   const lanes = t.kind === 'chords' ? Engine.playChords(ch, t.style, bl, s.beats, 60 + lo, play) : Engine.playBass(ch, t.style, bl, s.beats, play).map(l => l.map(e => ({ ...e, midi: e.midi + lo }))); return { op: 'parts', ...pump, beat: q, inst: t.inst, lanes, secs: ch.length * bl, every: again ? P * bl : 0 };
 };
@@ -75,7 +79,7 @@ export const idle = () => new Promise(ok => { const f = () => { for (const t of 
 
 /* ---------- changing things ---------- */
 /* a part that doubles a tune always sings the same take, in the same place */
-function shadow(s) { for (const t of s.tracks) if (t.follow) { const o = s.tracks.find(q => q.id === t.follow); if (o) for (const k of ['take', 'takeBpm', 'start', 'span', 'in', 'out', 'repeat', 'cycle', 'once', 'nudge', 'snap', 'grid', 'lock']) if (o[k] === undefined) delete t[k]; else t[k] = o[k]; } s.tracks = s.tracks.filter(t => !t.follow || s.tracks.some(q => q.id === t.follow)); }
+function shadow(s) { for (const t of s.tracks) if (t.follow) { const o = s.tracks.find(q => q.id === t.follow); if (o) for (const k of ['take', 'takeBpm', 'start', 'span', 'in', 'out', 'repeat', 'cycle', 'once', 'nudge', 'snap', 'grid', 'lock', 'notes']) if (o[k] === undefined) delete t[k]; else t[k] = o[k]; } s.tracks = s.tracks.filter(t => !t.follow || s.tracks.some(q => q.id === t.follow)); }
 export function change(f, o = {}) {
   const before = JSON.stringify(song.now), r = f(song.now); shadow(song.now); if (JSON.stringify(song.now) === before) return r; const t = Date.now(); if (!(o.join || o.merge && o.merge === lastKey && t - lastAt < 1500)) { undo.push(before); if (undo.length > 60) undo.shift(); } redo = []; lastKey = o.merge || ''; lastAt = t; song.now.updated = t; refreshAll(o.wait || 0); save(); emit(o.quiet ? 'value' : 'song'); return r;
 }
@@ -83,7 +87,7 @@ const go = (a, b) => { if (!a.length) return false; b.push(JSON.stringify(song.n
 export const undoIt = () => go(undo, redo), redoIt = () => go(redo, undo), canUndo = () => undo.length > 0, canRedo = () => redo.length > 0;
 export function save() { clearTimeout(saveT); const s = song.now; saveT = setTimeout(() => { if (!s.tracks.length) return; const art = s.tracks.filter(t => t.kind !== 'bits').slice(0, 5).map(t => { const st = stems.get(t.id); if (!isTune(t)) return { k: t.kind, c: colorOf(t) }; if (!st || !st.view) return null; const p = [], total = len(); for (const v of st.view) for (let i = 0; i < v.midi.length; i += Math.max(1, v.midi.length >> 3)) p.push([+((t.start * spb() + v.t + i / 50) / total).toFixed(3), Math.round(v.midi[i] * 2) / 2]); return { k: 'tune', c: colorOf(t), p }; }); s.art = art.map((a, i) => a || (s.art || [])[i]).filter(Boolean); s.length = len(); db.put('songs', JSON.parse(JSON.stringify(s))).catch(() => emit('storage')); }, 500); }
 
-export const newSong = () => { const d = new Date(), h = d.getHours(); return { id: uid('song'), name: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()] + ' ' + (h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night'), bpm: 100, beats: 4, key: 0, scale: 'major', keyAuto: true, tempoAuto: true, chordsAuto: true, chords: [], master: 0.9, finish: { id: 'balanced', amount: 0.8 }, tracks: [], created: Date.now(), updated: Date.now() }; };
+export const newSong = () => { const d = new Date(), h = d.getHours(); return { id: uid('song'), name: tr(['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()]) + ' ' + tr(h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night'), bpm: 100, beats: 4, key: 0, scale: 'major', keyAuto: true, tempoAuto: true, chordsAuto: true, chords: [], master: 0.9, finish: { id: 'balanced', amount: 0.8 }, tracks: [], created: Date.now(), updated: Date.now() }; };
 export function load(s) { song.now = s; undo = []; redo = []; lastBars = 0; stems.clear(); emit('load'); refreshAll(); }
 export function leave() { clearTimeout(saveT); const s = song.now; if (s && s.tracks.length) db.put('songs', JSON.parse(JSON.stringify(s))).catch(() => {}); song.now = null; stems.clear(); }
 
@@ -95,7 +99,9 @@ export function beatTrack(s, style) { const b = Catalog.BEATS.find(x => x.id ===
 export const clipOn = (st, k) => st && st.clips && st.clips.get(clipKey(k));
 export function bitsTrack(s) { let t = s.tracks.find(q => q.kind === 'bits'); if (!t) { t = { ...base('bits'), inst: 'fx', room: 0.18, clips: [] }; s.tracks.push(t); } return t; }
 /* the same music, counted twice as fast or half as fast */
-export function recount(s, k) { s.bpm *= k; if (s.sections) for (const x of s.sections) { x.at *= k; x.n *= k; } for (const t of s.tracks) { if (t.on) t.on = t.on.map(q => q.map(v => v * k)); for (const w of ['sweep', 'dip']) if (t[w]) t[w] = t[w].map(q => [q[0] * k, q[1] * k, ...q.slice(2)]); if (t.cycle) t.cycle *= k; if (isTune(t)) t.takeBpm *= k; if (isTune(t) || t.kind === 'bits') t.start *= k; if (t.clips) for (const c of t.clips) c.at *= k; } }
+export function recount(s, k) { s.bpm *= k; if (s.sections) for (const x of s.sections) { x.at *= k; x.n *= k; } for (const t of s.tracks) { if (t.on) t.on = t.on.map(q => q.map(v => v * k)); for (const w of ['sweep', 'dip']) if (t[w]) t[w] = t[w].map(q => [q[0] * k, q[1] * k, ...q.slice(2)]); if (t.cycle) t.cycle *= k; if (isTune(t)) t.takeBpm *= k; if (isTune(t) || t.kind === 'bits' || t.last) t.start *= k; if (t.last) t.last *= k; if (t.clips) for (const c of t.clips) c.at *= k; } }
+/* corrected notes belong to the take, so every part that uses it gets them */
+export function setNotes(id, notes) { const t = find(id), was = JSON.stringify(t.notes); for (const q of song.now.tracks) if (isTune(q) && q.take === t.take && JSON.stringify(q.notes) === was) { if (notes) q.notes = notes; else delete q.notes; } }
 export const chordTrack = () => ({ ...base('chords'), inst: 'piano', style: 'pulse', vol: 0.6, octave: 0, room: 0.3, feel: 0.5 });
 export const bassTrack = () => ({ ...base('bass'), inst: 'bass', style: 'groove', vol: 0.75, octave: 0, room: 0.05, feel: 0.5 });
 export function allNotes() { const q = spb(), out = []; for (const t of song.now.tracks) if (isTune(t) && !t.harmony && !t.follow) { const st = stems.get(t.id); if (st && st.notes) for (let r = 0; r < (t.repeat || 1); r++) for (const n of st.notes) out.push({ ...n, t: n.t * since(t, st) + (t.start + r * every(t)) * q }); } return out; }
