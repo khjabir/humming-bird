@@ -91,7 +91,7 @@ npm run ios        # copies the files in and opens Xcode, choose your team, then
 
 Run `npm run sync` after changing anything in `public/`. The app ID is `io.github.khjabir.hummingbird`; change it in `capacitor.config.json` and the two projects before publishing under another name.
 
-No store account? On the website, use **Add to Home Screen** (iPhone, Share menu) or **Install app** (Android, computer). It opens full screen and works offline.
+No store account? Open the website on a phone or tablet and tap **Install app** at the top. Android opens its own install box; an iPhone or iPad has none, so the button shows the three taps instead. Links opened inside Instagram and similar apps can’t install anything, and the button says so. It is hidden once the app is there. (An iPhone never tells a website that, so there you tap **I already have it** once.) On a computer, use the install icon in the address bar. The app opens full screen and works offline.
 
 ## How it works
 

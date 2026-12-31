@@ -1,6 +1,6 @@
 {
   "id": "/studio/", "name": "Humming Bird", "short_name": "Humming Bird", "description": "Hum or sing tunes, turn them into real instruments, stack them and finish a song.",
-  "start_url": "studio/", "scope": "./", "display": "standalone", "orientation": "any", "background_color": "#FFC629", "theme_color": "#EAF6F0", "categories": ["music", "entertainment"],
+  "start_url": "studio/", "scope": "./", "related_applications": [ { "platform": "webapp", "url": "manifest.webmanifest" } ], "display": "standalone", "orientation": "any", "background_color": "#FFC629", "theme_color": "#EAF6F0", "categories": ["music", "entertainment"],
   "icons": [ { "src": "brand/icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "brand/icon-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "brand/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" } ],
   "shortcuts": [ { "name": "Open the example", "url": "studio/?do=demo", "icons": [ { "src": "brand/icon-192.png", "sizes": "192x192" } ] } ]
 }

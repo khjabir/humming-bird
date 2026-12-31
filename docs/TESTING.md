@@ -8,6 +8,8 @@ Open the studio on one iPhone and one Android phone, over `https`. For each, tic
 
 | Try this | It should |
 |---|---|
+| On the website, tap **Install app** at the top and follow it | Put the bird on the Home Screen, and open full screen from there |
+| Open the website again in the browser | Android: no install button any more. iPhone: it stays until you tap **I already have it** |
 | Tap **Turn my singing into a song** and allow the microphone | Start listening within a second |
 | Sing a verse and a chorus you know, tap stop | Give a whole song in under half a minute, with your voice on top and the drums on your beat |
 | Tap another style, then **Shift by one beat** | Rebuild the song without losing your singing |

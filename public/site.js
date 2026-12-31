@@ -1,5 +1,5 @@
 /* The website: one bird, one real melody, and sounds rendered by the app's own engine. */
-/* global Catalog, Bird, RIBBON, ONETAP, Lenis */
+/* global Catalog, Bird, Install, RIBBON, ONETAP, Lenis */
 (() => {
   'use strict';
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], calm = matchMedia('(prefers-reduced-motion:reduce)').matches, R = RIBBON, N = R.sung.length, C = Catalog, lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
@@ -129,7 +129,7 @@
   }
 
   /* ---------- run ---------- */
-  let lenis = null; if (!calm && window.Lenis) { lenis = new Lenis({ lerp: 0.11, anchors: { offset: 0 } }); } const nav = $('#nav'); let lastY = scrollY, prev = performance.now();
+  let lenis = null; if (!calm && window.Lenis) { lenis = new Lenis({ lerp: 0.11, anchors: { offset: 0 } }); } const nav = $('#nav'), getapp = $('#getapp'); getapp.innerHTML = Install.glyph('down') + '<span>Install app</span>'; getapp.onclick = () => Install.ask(); Install.on(v => { getapp.hidden = !v; }); let lastY = scrollY, prev = performance.now();
   const size = () => { vh = innerHeight; vw = innerWidth; narrow(); laneEls.forEach((_, i) => drawLane(i)); }; addEventListener('resize', size); const seen = e => { const r = rect(e); return r.bottom > -40 && r.top < vh + 40; };
   function frame(t) {
     const dt = Math.min(50, t - prev); prev = t; if (lenis) lenis.raf(t); const y = scrollY; if (Math.abs(y - lastY) > 4) { nav.classList.toggle('away', y > lastY && y > 200); nav.classList.toggle('solid', y > vh * 0.5); lastY = y; }
