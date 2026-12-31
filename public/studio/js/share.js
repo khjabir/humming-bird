@@ -1,6 +1,6 @@
 /* Getting music out: audio from small to hi-fi, MIDI, and a copy of the whole project. */
 /* global Engine, Catalog */
-import { song, stems, idle, isTune, nameOf, every, spb, len, newSong, mine, plays, firstBar } from './song.js';
+import { song, stems, idle, isTune, nameOf, spb, len, newSong, mine, plays, spotsOf } from './song.js';
 import { bounce, audible, polish } from './player.js';
 import { run } from './engine.js';
 import { db, uid, prefs } from './db.js';
@@ -20,7 +20,7 @@ export async function save(blob, name) {
 }
 export function midiFile() {
   const s = song.now, q = spb(), secs = len(), tr = []; for (const t of s.tracks) { if (!audible(t)) continue; const st = stems.get(t.id); if (!st || !st.notes) continue; const name = nameOf(t);
-    if (isTune(t)) { const notes = []; for (let r = 0; r < (t.repeat || 1); r++) if (plays(t, firstBar(t, r))) for (const n of st.notes) notes.push({ ...n, t: Math.max(0, n.t + (t.start + r * every(t)) * q) }); tr.push({ name, program: (Catalog.byId[t.inst] || { gm: 52 }).gm, notes }); }
+    if (isTune(t)) { const notes = []; for (const at of spotsOf(t)) for (const n of st.notes) notes.push({ ...n, t: Math.max(0, n.t + at * q) }); tr.push({ name, program: (Catalog.byId[t.inst] || { gm: 52 }).gm, notes }); }
     else if (t.kind === 'beat') { const notes = [], pl = st.loop || t.bars * s.beats * q; for (let z = t.start * q; z < secs - 0.01; z += pl) for (const n of st.notes) if (z + n.t < secs && plays(t, Math.floor((z + n.t) / q / s.beats + 1e-6))) notes.push({ t: z + n.t, d: 0.1, midi: Catalog.DRUM_NOTE[n.lane] || 38, vel: n.vel }); tr.push({ name, drum: true, notes }); }
     else { const notes = [], lap = st.every || 1e9; for (let z = t.start * q; z < secs - 0.01; z += lap) for (const n of st.notes) if (z + n.t < secs - 0.01 && plays(t, Math.floor((z + n.t) / q / s.beats + 1e-6))) notes.push({ ...n, t: z + n.t, vel: Math.max(0.2, 0.85 + n.vel / 40) }); tr.push({ name, program: (Catalog.byId[t.inst] || { gm: 0 }).gm, notes }); } }
   return new Blob([Engine.midi(tr, s.bpm, s.beats)], { type: 'audio/midi' });

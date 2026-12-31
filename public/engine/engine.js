@@ -201,6 +201,60 @@
   }
 
 
+  /* ---------- following a singer who has no band to lean on ----------
+     Nobody sings like a clock: people drift, breathe late and hold what they like. This finds where the singer felt every beat, whether bars have 3 or 4 of them, and
+     where bar one starts. It tries many readings side by side and keeps the one where long and loud notes fall in strong places, phrases begin where phrases begin,
+     and the speed changes only gently. A breath may take as long as it wants.  map: [second of the take, beat], down: the beat bar one starts on */
+  /* how clearly each note starts. A new syllable jumps in loudness and carries the rhythm; a change of pitch inside one often does not. at: 0 vague, 1 clear */
+  function attacks(t, notes) {
+    const db = smooth(t.db, 1), n = t.n, usual = t.ref; return notes.map((q, i) => {
+      const f = Math.round(q.t * FPS), L = notes[i - 1]; let lo = 1e9, k = f; for (let j = Math.max(0, f - 24); j <= Math.min(n - 1, f + 14); j++) if (db[j] < lo - 0.01) { lo = db[j]; k = j; } lo = Math.max(lo, usual - 40); let hi = -1e9; for (let j = k; j < Math.min(n, k + 34); j++) hi = Math.max(hi, db[j]);
+      const rise = hi - lo, step = L ? Math.min(1, Math.abs(q.midi - L.midi) / 3) : 1, hold = Math.min(1, q.d / 0.3); let at = clamp((rise - 2.5) / 11, 0, 1), when = q.t; if (at > 0.3) { let j = k; while (j < n - 1 && db[j] < lo + rise * 0.6) j++; if (Math.abs(j / FPS - q.t) < 0.13) when = j / FPS; }
+      return { ...q, t: when, d: Math.max(0.06, q.d - (when - q.t)), at: Math.max(at, 0.16 + 0.34 * step * hold), vel: clamp(0.7 + (hi - usual) / 40, 0.2, 1) };
+    });
+  }
+  const FEEL = { jit: 0.032, prop: 0.07, track: 0.22, down: 0, mid: 0.14, beat: 0.38, half: 0.564, quarter: 1.45, third: 1.31, len: 0.55, accent: 0.5, tempo: 0.0385, usual: 96, width: 0.26, empty: 0.16, three: 0.02, slack: 0.42, rest: 0.35, start: 0.73, same: 0.35, weak: 0.3, vague: 1.5 };
+  function follow(notes, only) {
+    const W = FEEL, N = [], vel = q => q.vel ?? 0.7, sure = q => q.at ?? 1; for (const q of notes.filter(q => q.d > 0.05).sort((a, b) => a.t - b.t)) { const L = N[N.length - 1]; if (L && q.t - L.t < 0.08) { if (sure(q) > sure(L)) N[N.length - 1] = q; } else N.push(q); } const n = N.length; if (n < 6) return null;
+    const near = P => { let s = 0, c = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n && N[j].t - N[i].t < 4.2; j++) { const x = (N[j].t - N[i].t) / P, k = Math.round(x); if (!k) continue; const e = (x - k) * P / (0.03 + 0.0175 * k * P), w = sure(N[i]) * sure(N[j]) / Math.sqrt(k); s += w * Math.exp(-0.5 * e * e); c += w; } return c ? s / c : 0; }, cand = [];      // listening only nearby, so slow drift does not blur it
+    for (let L = Math.log(0.3); L < Math.log(1.25); L += 0.02) cand.push([Math.exp(L), near(Math.exp(L))]);
+    const per = new Set(); for (const [p] of cand.filter((c, i) => (!cand[i - 1] || c[1] >= cand[i - 1][1]) && (!cand[i + 1] || c[1] > cand[i + 1][1])).sort((a, b) => b[1] - a[1]).slice(0, 9)) for (const k of [1, 0.5, 2, 1.5, 2 / 3, 1 / 3, 3]) if (p * k > 0.345 && p * k < 1.1) per.add(Math.round(Math.log(p * k) / 0.04));
+    const ioi = N.map((q, i) => i + 1 < n ? N[i + 1].t - q.t : q.d * 1.2), typ = Array.from(ioi).sort((a, b) => a - b)[n >> 1], gap = i => N[i].t - N[i - 1].t - N[i - 1].d, breath = i => gap(i) > 0.16 * typ + 0.09 || gap(i) > 0.22, usual = N.reduce((s, q) => s + vel(q), 0) / n; let best = null;
+    for (const beats of only ? [only] : [4, 3]) {
+      const B = beats * 12, bar = p => ((p % B) + B) % B, level = p => { const m = bar(p), s = m % 12; return m === 0 ? W.down : beats === 4 && m === 24 ? W.mid : s === 0 ? W.beat : s === 6 ? W.half : s === 3 || s === 9 ? W.quarter : W.third; };
+      const begins = p => { const m = bar(p), b = (B - m) % B; return W.start * (m === 0 ? 0 : b <= 12 ? 0.34 : m <= 6 ? 0.4 : b <= B / 2 + (beats === 3 ? 6 : 0) ? 0.62 : 0.7); };
+      const at = (p, i, P) => (W.weak + (1 - W.weak) * sure(N[i])) * level(p) * (0.45 + W.len * Math.min(2.5, ioi[i] / P) + W.accent * Math.max(0, (vel(N[i]) - usual) * 4));
+      let beam = []; for (const k of per) { const P = Math.exp(k * 0.04), pr = W.tempo * n * 0.5 * (Math.log2(60 / P / W.usual) / W.width) ** 2; for (let p = 3 - B; p <= 0; p += 3) if (p % 6 === 0 || p === -3) beam.push({ p, P, P0: P, p0: bar(p), c: pr + begins(p) + at(p, 0, P), from: null }); }
+      for (let i = 1; i < n && beam.length; i++) {
+        const dt = N[i].t - N[i - 1].t, rest = breath(i), next = new Map(), jit = W.jit * Math.hypot(1 + W.vague * (1 - sure(N[i])), 1 + W.vague * (1 - sure(N[i - 1])));
+        for (const h of beam) {
+          const x = dt / h.P * 12, slack = rest ? W.slack * 12 + x * 0.15 : x * 0.3 + 2.2, hm = ((h.p % 12) + 12) % 12;
+          for (let s = Math.max(3, Math.ceil(x - slack)); s <= Math.max(6, x + slack); s++) {
+            const p = h.p + s, m = ((p % 12) + 12) % 12; if (m % 3 && m % 4) continue; if ((m === 4 || m === 8) && hm % 4 && s < 12) continue; if (m % 3 === 0 && m && (hm === 4 || hm === 8) && s < 12) continue;
+            const want = s / 12 * h.P, err = dt - want, sg = rest ? Math.hypot(jit, W.prop * want, W.rest * h.P * (err > 0 ? 1 : 0.55)) : Math.hypot(jit, W.prop * want), skipped = Math.max(0, Math.floor((p - 1) / 12) - Math.floor(h.p / 12));
+            const c = h.c + 0.5 * (err / sg) ** 2 + at(p, i, h.P) + (rest ? begins(p) * 0.7 + (bar(p) === h.p0 ? 0 : W.same) : 0) + W.empty * skipped * (rest ? 0.6 : 1), k2 = rest ? 0 : W.track * Math.min(1, s / 12), P = clamp(h.P * (1 - k2) + dt / s * 12 * k2, h.P0 * 0.72, h.P0 * 1.38), key = bar(p) * 1000 + Math.round(Math.log(P) / 0.03), q = next.get(key);
+            if (!q || c < q.c) next.set(key, { p, P, P0: h.P0, p0: h.p0, c, from: h });
+          }
+        }
+        beam = [...next.values()].sort((a, b) => a.c - b.c).slice(0, 260);
+      }
+      for (const h of beam) { const c = h.c + level(h.p) * 1.2 + (beats === 3 ? W.three * n : 0); if (!best || c < best.c) best = { c, h, beats }; }
+    }
+    if (!best) return null; const pos = [], pace = []; for (let h = best.h; h; h = h.from) { pos.unshift(h.p / 12); pace.unshift(h.P); }
+    /* where each moment of the take belongs. Notes on the beat land on it, the ones between keep their own feel, and a late breath stretches the silence, never a word */
+    const P = pct(pace, 0.5), kn = [], ok = (a, b) => { const r = (b[0] - a[0]) / (b[1] - a[1]) / P; return b[1] - a[1] > 0.2 && r > 0.7 && r < 1.42; };
+    N.forEach((q, i) => {
+      const rest = i > 0 && breath(i), on = Math.abs(pos[i] - Math.round(pos[i])) < 0.01, here = [q.t, pos[i]], L = kn[kn.length - 1];
+      if (rest) { const e = N[i - 1].t + N[i - 1].d, b = Math.min(L[1] + (e - L[0]) / pace[i - 1], pos[i] - 0.08); if (e > L[0] + 0.02 && b > L[1] + 0.01) kn.push([e, b]); kn.push(here); return; }
+      if (!L || (on && sure(q) > 0.35 && ok(L, here))) kn.push(here);
+    });
+    const z = kn[kn.length - 1], end = N[n - 1].t + N[n - 1].d; if (end > z[0] + 0.05) kn.push([end, z[1] + (end - z[0]) / pace[n - 1]]);
+    const lead = kn[0][0] / P, by = lead - kn[0][1]; if (kn[0][0] > 0.01) kn.unshift([0, kn[0][1] - lead]);
+    return { bpm: Math.round(60 / P), exact: 60 / P, beats: best.beats, map: kn.map(([t, b]) => [+t.toFixed(3), +(b + by).toFixed(4)]), down: +by.toFixed(4), pick: Math.max(0, -pos[0]), at: pos, notes: N, cost: best.c / n, sure: best.c / n < 1.02 };
+  }
+  /* read a map: seconds of the take to beats, or the other way with `back` */
+  function along(map, x, back) { const i = back ? 1 : 0, o = 1 - i; let k = 0; while (k < map.length - 2 && x >= map[k + 1][i]) k++; const a = map[k], b = map[k + 1], w = b[i] - a[i]; return w > 1e-6 ? a[o] + (x - a[i]) / w * (b[o] - a[o]) : a[o]; }
+
   /* the tempo of something hummed without a click, and where its beat falls. Notes: {t, d}. */
   function findTempo(notes) {
     const N = notes.filter(n => n.d > 0.05).sort((a, b) => a.t - b.t); if (N.length < 5) return null; const w = N.map((n, i) => Math.sqrt(Math.min(1, i + 1 < N.length ? N[i + 1].t - n.t : n.d)));
@@ -215,10 +269,10 @@
   const stepBy = (m, steps, scale, key) => { const L = scale.length, pc = (((m - key) % 12) + 12) % 12; let i = scale.indexOf(pc); if (i < 0) i = 0; const base = m - pc, j = i + steps, oc = Math.floor(j / L); return base + 12 * oc + scale[((j % L) + L) % L]; };
   /* follow the song's tempo and pull note starts onto the beat, stretching the curve between them so slides stay whole */
   function warp(p, o) {
-    const st = o.stretch || 1, sn = o.grid ? o.snap || 0 : 0; for (const e of p.notes) e.from = p.t + e.a / FPS; p.from = p.t; p.to = p.t + p.len / FPS;
-    if (!sn && Math.abs(st - 1) < 1e-4) return p; const at = o.origin || 0, src = [], dst = []; let last = -1;
-    for (const e of p.notes) { const abs = at + (p.t + e.a / FPS) * st, q = sn ? abs + (Math.round(abs / o.grid) * o.grid - abs) * sn : abs; let d = q - at; if (dst.length && d < last + 0.06) d = last + 0.06; src.push(e.a); dst.push(d); last = d; }
-    src.push(p.len); dst.push(Math.max(last + 0.06, (p.t + p.len / FPS) * st + (dst[dst.length - 1] - (p.t + src[src.length - 2] / FPS) * st)));
+    const st = o.stretch || 1, sn = o.grid ? o.snap || 0 : 0, go = o.map ? t => along(o.map, t) * o.beat : t => t * st; for (const e of p.notes) e.from = p.t + e.a / FPS; p.from = p.t; p.to = p.t + p.len / FPS;
+    if (!sn && !o.map && Math.abs(st - 1) < 1e-4) return p; const at = o.origin || 0, src = [], dst = []; let last = -1;
+    for (const e of p.notes) { const abs = at + go(p.t + e.a / FPS), q = sn ? abs + (Math.round(abs / o.grid) * o.grid - abs) * sn : abs; let d = q - at; if (dst.length && d < last + 0.06) d = last + 0.06; src.push(e.a); dst.push(d); last = d; }
+    src.push(p.len); dst.push(Math.max(last + 0.06, go(p.t + p.len / FPS) + dst[dst.length - 1] - go(p.t + src[src.length - 2] / FPS)));
     const t0 = dst[0], n = Math.max(4, Math.round((dst[dst.length - 1] - t0) * FPS)), midi = new Float32Array(n), rel = new Float32Array(n); let k = 0;
     for (let i = 0; i < n; i++) { const t = t0 + i / FPS; while (k < dst.length - 2 && t >= dst[k + 1]) k++; const u = clamp(src[k] + (t - dst[k]) / (dst[k + 1] - dst[k]) * (src[k + 1] - src[k]), 0, p.len - 1), a = Math.floor(u), b = Math.min(p.len - 1, a + 1), f = u - a; midi[i] = p.midi[a] + (p.midi[b] - p.midi[a]) * f; rel[i] = p.rel[a] + (p.rel[b] - p.rel[a]) * f; }
     p.notes.forEach((e, i) => { e.a = clamp(Math.round((dst[i] - t0) * FPS), 0, n - 1); e.b = clamp(Math.round((dst[i + 1] - t0) * FPS), e.a + 1, n); }); return { t: t0, len: n, midi, rel, notes: p.notes, from: p.from, to: p.to };
@@ -564,7 +618,7 @@
     for (let i = 0; i < n; i++) { const h = Math.abs(es[i]), v = Math.abs(x[i]); e1 = h > e1 ? h + (e1 - h) * a1 : h + (e1 - h) * r1; e2 = v > e2 ? v + (e2 - v) * a2 : v + (e2 - v) * r2; const lim = usual * 0.42, ds = e1 > lim ? Math.pow(lim / e1, 0.75 * k) - 1 : 0, over = e2 / (usual * 1.1), c = over > 1 ? Math.pow(over, -0.6 * k) : over > 0.12 ? Math.pow(over, -0.22 * k) : 1; m += (c - m) * 0.01; x[i] = (x[i] + es[i] * ds) * m; } return x;
   }
   function renderVoice(x, sr, track, o = {}) {
-    const all = []; phrases(track).forEach(p => { for (let i = 0; i < p.len; i += 4) all.push(p.pitch[i]); }); const me = { ...VOICE, centre: pct(all, 0.5) }, perf = shape(track, me, { ...o, snap: 0, stretch: 1 }), N = x.length, F = track.n;
+    const all = []; phrases(track).forEach(p => { for (let i = 0; i < p.len; i += 4) all.push(p.pitch[i]); }); const me = { ...VOICE, centre: pct(all, 0.5) }, perf = shape(track, me, { ...o, snap: 0, stretch: 1, map: undefined }), N = x.length, F = track.n;
     const src = new Float32Array(F), tgt = new Float32Array(F), ph = phrases(track), cut = o.notes ? new Uint8Array(F) : null; ph.forEach(p => { for (let i = 0; i < p.len && p.a + i < F; i++) { if (!Number.isNaN(track.midi[p.a + i])) src[p.a + i] = p.pitch[i]; if (cut) cut[p.a + i] = 1; } }); for (const q of perf.phrases) { const a = Math.round(q.t * FPS); for (let i = 0; i < q.len && a + i < F; i++) { if (src[a + i]) tgt[a + i] = q.midi[i]; if (cut) cut[a + i] = 0; } } for (let i = 0; i < F; i++) if (src[i] && !tgt[i]) tgt[i] = src[i];
     const y = highpass(x, sr, 75), marks = [], per = []; let pos = 0, was = false; const U = Math.round(sr * 0.005), at = t => clamp(Math.round(t / sr * FPS), 0, F - 1);
     while (pos < N) {
@@ -589,6 +643,11 @@
     polishVoice(out, sr, o.polish || 0); return { sr, channels: level([out]), perf: timed };
   }
 
+  /* words or a hum? A closed mouth keeps nearly everything above 1.5 kHz in. Returns how much gets out, in dB, on the brighter half of the notes */
+  function openness(x, sr, t) {
+    const y = biquad(biquad(Float32Array.from(x), sr, 'hp', 1500), sr, 'hp', 1500), H = Math.round(sr * 0.05), out = []; for (let a = 0; a + H < x.length; a += H) { const f = Math.min(t.n - 1, Math.round((a + H / 2) / sr * FPS)); if (t.midi[f] !== t.midi[f] || t.db[f] < t.ref - 18) continue; let e = 1e-12, h = 1e-12; for (let i = a; i < a + H; i++) { e += x[i] * x[i]; h += y[i] * y[i]; } out.push(10 * Math.log10(h / e)); }
+    return out.length ? pct(out, 0.7) : -40;
+  }
   /* ---------- drums ---------- */
   function renderHits(kit, hits, secs) {
     const total = Math.ceil(secs * SR), L = new Float32Array(total), R = new Float32Array(total), turn = {};
@@ -713,5 +772,5 @@
   function hit(x, sr, s) { let pk = 1e-6; for (const v of x) if (Math.abs(v) > pk) pk = Math.abs(v); const d = new Int16Array(x.length), k = 32767 / pk; for (let j = 0; j < x.length; j++) d[j] = x[j] * k; s.data = d; s.sr = sr; s.gain = 0.9 / 32767; return s; }
   const notesFrom = perf => perf.phrases.flatMap(p => p.notes.map(e => ({ t: p.t + e.a / FPS, d: (e.b - e.a) / FPS, midi: Math.round(e.midi), vel: clamp(0.85 + e.rel / 40, 0.2, 1) })));
 
-  return { SR, FPS, NB, SCALES, readNotes, vary, cleanVoice, polishVoice, stepBy, snapTo, db2a, rate, pump, groove, lufs, finish, colour, findTempo, trackPitch, phrases, notesOf, tuningOffset, guessKey, keyOfNotes, fitKey, shape, plan, render, renderNotes, renderVoice, renderHits, beatbox, triads, chordTones, suggestChords, playChords, playBass, notesFrom, analyseNote, learnNotes, learn, roomIR, level, wav, midi, open, sample, hit, hz, midiOf, resample, smooth, pct };
+  return { SR, FPS, NB, SCALES, readNotes, vary, cleanVoice, polishVoice, stepBy, snapTo, db2a, rate, pump, groove, lufs, finish, colour, findTempo, attacks, openness, follow, along, FEEL, trackPitch, phrases, notesOf, tuningOffset, guessKey, keyOfNotes, fitKey, shape, plan, render, renderNotes, renderVoice, renderHits, beatbox, triads, chordTones, suggestChords, playChords, playBass, notesFrom, analyseNote, learnNotes, learn, roomIR, level, wav, midi, open, sample, hit, hz, midiOf, resample, smooth, pct };
 });

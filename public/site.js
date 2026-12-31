@@ -1,5 +1,5 @@
 /* The website: one bird, one real melody, and sounds rendered by the app's own engine. */
-/* global Catalog, Bird, RIBBON, Lenis */
+/* global Catalog, Bird, RIBBON, ONETAP, Lenis */
 (() => {
   'use strict';
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], calm = matchMedia('(prefers-reduced-motion:reduce)').matches, R = RIBBON, N = R.sung.length, C = Catalog, lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, ease = t => t * t * (3 - 2 * t);
@@ -50,6 +50,29 @@
     const k = s < 0.62 ? head * (N - 1) : ((s - 0.62) / 3.4) * (N - 1), i = clamp(Math.round(k), 0, N - 1), cr = storyCv.getBoundingClientRect(); tip.x = cr.left + X(i); tip.y = cr.top + lerp(mid, yOf(i) - 4 - c * 10, Math.max(a, 0.25));
   }
 
+  /* ---------- one tap: a short strip of singing unfolds into a whole song ---------- */
+  const O = ONETAP, COL = O.songs[0].rows[0][1].length, oneB = $('#onePlay'), oneSay = $('#oneSay'), oneTap = $('#oneTap'), oneBack = $('#oneBack'), oneCv = $('#oneMap'), oneRows = $('#oneRows'), oneSecs = $('#oneSecs'), oneHead = $('#oneHead'), clip = new Audio(); clip.preload = 'none';
+  let made = -1, grown = 0, oneLoud = 0; const song = () => O.songs[Math.max(0, made)], total = () => song().secs, clock = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0'), tint = id => mixc(C.colorOf(id === 'backing' ? 'voice' : id), '#FFFFFF', id === 'backing' ? 0.62 : 0.42), sungAt = (() => { const l = O.songs[0].rows[0][1], a = l.search(/[1-9]/); return l.slice(a, a + Math.round(O.sung / O.songs[0].secs * COL)); })();
+  const one = { stop() { clip.pause(); }, get pos() { return null; }, get loud() { return clip.paused ? 0 : oneLoud; } };
+  const oneFace = () => { const on = !clip.paused; oneB.classList.toggle('on', on); oneB.setAttribute('aria-label', (on ? 'Pause ' : 'Play ') + (made < 0 ? 'the singing' : 'the song')); }; for (const e of ['play', 'pause', 'ended']) clip.addEventListener(e, () => { oneB.classList.remove('wait'); oneFace(); }); clip.addEventListener('playing', () => oneB.classList.remove('wait')); clip.addEventListener('error', () => { if (clip.readyState > 1) return; oneB.classList.remove('wait'); oneSay.textContent = 'The sound didn’t load. Check your connection and try again.'; });
+  const playOne = at => { silence(one); if (at !== undefined) clip.currentTime = at; oneB.classList.add('wait'); clip.play().catch(() => { oneB.classList.remove('wait'); }); };
+  function show(k) {
+    made = k; grown = k < 0 || calm ? 1 : 0; const s = song(), n = s.rows.length; clip.src = 'demo/' + (k < 0 ? 'take' : 'one-' + s.id) + '.mp3'; oneTap.textContent = k < 0 ? 'Turn it into a song' : 'Hear it another way'; oneBack.hidden = k < 0; oneSay.textContent = k < 0 ? `One voice, ${Math.round(O.sung)} seconds` : `${s.name}. ${s.parts} parts, ${clock(s.secs)}`;
+    oneRows.replaceChildren(...s.rows.map(([id], i) => { const li = document.createElement('li'), nm = id === 'voice' ? 'The singer' : id === 'backing' ? 'Backing singers' : id === 'fx' ? 'Effects' : C.byId[id].name; li.style.setProperty('--tile', id === 'backing' ? '#E06A92' : C.colorOf(id)); li.style.setProperty('--i', i); li.innerHTML = `<span class="tile">${C.icon(id === 'backing' ? 'choir' : id)}</span><span>${nm}</span>`; if (k < 0 && i) li.className = 'off'; return li; })); oneRows.style.setProperty('--n', n);
+    oneSecs.replaceChildren(...(k < 0 ? [] : s.sections.map(([nm, a, w]) => { const b = document.createElement('button'); b.type = 'button'; b.style.cssText = `left:${a * 100}%;width:${w * 100}%`; b.setAttribute('aria-label', 'Play from: ' + nm); b.innerHTML = `<span>${nm}</span>`; b.onclick = () => playOne(a * s.secs + 0.01); return b; }))); narrow(); oneFace();
+  }
+  const narrow = () => { for (const b of oneSecs.children) { b.classList.remove('bare'); b.classList.toggle('bare', b.scrollWidth > b.clientWidth + 1); } };
+  oneB.onclick = () => clip.paused ? playOne() : clip.pause(); oneTap.onclick = () => { show((made + 1) % O.songs.length); playOne(0); }; oneBack.onclick = () => { show(-1); playOne(0); oneTap.focus({ preventScroll: true }); }; show(-1);
+  function drawOne(dt) {
+    const [g, w, h] = fit(oneCv), s = song(), n = s.rows.length, rowH = h / n, step = w < 560 ? 2 : 1, cw = w / COL * step, t = clip.currentTime || 0, head = t / total(), hc = head * COL; if (grown < 1) grown = Math.min(1, grown + dt / 1500); oneLoud = 0;
+    s.rows.forEach(([id, lv], i) => {
+      const cy = (i + 0.5) * rowH, col = tint(id), v = made < 0 ? (i ? '' : sungAt) : lv; g.fillStyle = 'rgba(255,255,255,.13)'; g.fillRect(0, Math.round(cy) - 0.75, w, 1.5); g.fillStyle = col; const reach = grown >= 1 ? 9 : grown * (1.25 + n * 0.05) - i * 0.05;
+      for (let c = 0; c < v.length; c += step) { const q = Math.max(+v[c], step > 1 ? +(v[c + 1] || 0) : 0); if (!q) continue; const near = clamp((reach - c / COL) * 5), ln = Math.max(3, q / 9 * (rowH - 7)) * ease(near); if (ln < 0.5) continue; const now = !clip.paused && hc >= c && hc < c + step; if (now) oneLoud = Math.max(oneLoud, q / 9); g.globalAlpha = now || c <= hc ? 1 : 0.5; g.beginPath(); g.roundRect(c / COL * w + cw * 0.14, cy - ln / 2, cw * 0.72, ln, Math.min(4, cw * 0.36)); g.fill(); } g.globalAlpha = 1;
+      const li = oneRows.children[i]; if (li && made >= 0) li.classList.toggle('now', !clip.paused && +lv[Math.min(COL - 1, Math.floor(hc))] > 1);
+    });
+    oneHead.style.transform = `translate3d(${(Math.min(1, head) * w).toFixed(1)}px,0,0)`; if (made >= 0) [...oneSecs.children].forEach((b, i) => { const [, a, z] = s.sections[i]; b.classList.toggle('on', t > 0 && head >= a && head < a + z); });
+  }
+
   /* ---------- stacking ---------- */
   const PARTS = [['stack-violin', 'violin', 0], ['stack-flute', 'flute', 1], ['stack-sitar', 'sitar', 2], ['stack-cello', 'cello', 3], ['stack-drums', 'kit-studio'], ['stack-bass', 'uprightbass'], ['stack-guitar', 'nylonguitar']], stackSet = new Loops(0.42), lanesEl = $('#lanes'), stackB = $('#stackPlay'), stackSay = $('#stackSay'), on = PARTS.map((_, i) => i === 0), mhead = $('#mhead');
   const laneEls = PARTS.map(([f, id], i) => { const b = document.createElement('button'), nm = C.byId[id].name; b.type = 'button'; b.className = 'lane'; b.setAttribute('aria-pressed', on[i]); b.setAttribute('aria-label', nm); b.style.setProperty('--tile', C.colorOf(id)); b.innerHTML = `<span class="lname"><span class="tile">${C.icon(id)}</span><span>${nm}</span></span><canvas></canvas>`; b.onclick = () => flip(i, !on[i]); lanesEl.append(b); void f; return b; });
@@ -91,11 +114,11 @@
   /* ---------- the bird that flies along ---------- */
   const friend = $('#friend'), bird = Bird.make('fly pin'); friend.append(bird); if (bird.actor) bird.actor.scale = 1.9; const B = { x: vw * 0.5, y: vh * 0.6, vx: 0, vy: 0, s: 1, bank: 0 }; let dir = 1, night = false;
   const rect = e => e.getBoundingClientRect(), small = () => vw < 700, PERCH = {
-    hero: () => { const r = rect(heroCv); return [r.left + heroAt.x, r.top + heroAt.y - 6, small() ? 1.6 : 2.7]; }, how: () => [tip.x, tip.y, small() ? 1.25 : 2, 1], stack: () => { const r = rect(mhead); return r.top > vh * 0.9 ? [vw * 0.86, vh * 0.3, 0.9] : [r.left + 2, Math.max(96, r.top - (small() ? 30 : 6)), small() ? 0.55 : 0.95]; },
+    hero: () => { const r = rect(heroCv); return [r.left + heroAt.x, r.top + heroAt.y - 6, small() ? 1.6 : 2.7]; }, how: () => [tip.x, tip.y, small() ? 1.25 : 2, 1], whole: () => { const r = rect(oneHead); return r.top > vh * 0.92 ? [vw * 0.86, vh * 0.3, 0.9, 2] : [r.left + 2, Math.max(96, r.top - (small() ? 26 : 10)), small() ? 0.6 : 1.1, 2]; }, stack: () => { const r = rect(mhead); return r.top > vh * 0.9 ? [vw * 0.86, vh * 0.3, 0.9] : [r.left + 2, Math.max(96, r.top - (small() ? 30 : 6)), small() ? 0.55 : 0.95]; },
     tune: () => { const r = rect(pull), k = amount / 2; return [r.left + 32 + (r.width - 64) * k + 34 + (1 - k) * (small() ? 40 : 74), r.top - (small() ? 56 : 86), small() ? 1.15 : 1.8, 2]; }, insts: () => { if (tapped) { const r = rect(tapped.firstChild); if (r.top > 60 && r.bottom < vh) return [r.left + r.width * 0.72, r.top + 4, small() ? 0.62 : 0.85, 2]; } return [vw * (small() ? 0.93 : 0.9), vh * (small() ? 0.16 : 0.3), small() ? 0.7 : 1.1, 2]; },
     more: () => { const m = vh * 0.5; let best = feats[0], d = 1e9; for (const f of feats) { const r = rect(f), q = Math.abs(r.top + r.height / 2 - m); if (q < d) { d = q; best = f; } } const r = rect(best); return small() ? [r.right, r.top + 20, 0.56] : [r.left + r.width * 0.485, r.top + r.height * 0.45, 0.95]; }, send: () => { const r = rect(film); return small() ? [r.right + 4, r.top + r.height * 0.9, 0.95, 2] : [r.left - 34, r.top + r.height * 0.13, 1.7, 2]; }, pocket: () => { const r = rect(phone); return [r.left + r.width * 0.86, r.top + 6, small() ? 1.1 : 1.8]; }, thanks: () => [vw * (small() ? 0.95 : 0.93), vh * 0.24, small() ? 0.6 : 1, 1], last: () => { const r = rect($('#perch')); return small() ? [r.left + r.width * 0.72, r.top - 100, 1.2] : [r.left - 16, r.top + 10, 2.3]; } };
   /* how loud the melody is at this moment, so the sound can be seen in the wings */
-  const heard = () => { if (tapSrc) return 0.9; const p = current && current.pos; if (p === null || p === undefined) return 0; const i = Math.min(N - 1, Math.floor(p * N)); return voiced[i] ? clamp(1 + R.loud[i] / 26, 0.35, 1) : 0.15; };
+  const heard = () => { if (tapSrc) return 0.9; if (current === one) return one.loud * 0.9; const p = current && current.pos; if (p === null || p === undefined) return 0; const i = Math.min(N - 1, Math.floor(p * N)); return voiced[i] ? clamp(1 + R.loud[i] / 26, 0.35, 1) : 0.15; };
   const scenes = $$('[data-scene]'); let sceneNow = 'hero';
   function flyBird(dt) {
     for (const s of scenes) { const r = rect(s); if (r.top < vh * 0.58 && r.bottom > vh * 0.42) sceneNow = s.dataset.scene; } const [tx, ty, size, look] = PERCH[sceneNow](), k = Math.min(1, dt / 16.7), close = Math.hypot(tx - B.x, ty - B.y) < 60, pullK = (close ? 0.09 : 0.026) * k; B.vx = (B.vx + (tx - B.x) * pullK) * Math.pow(0.8, k); B.vy = (B.vy + (ty - B.y) * pullK) * Math.pow(0.8, k); if (calm) { B.x = tx; B.y = ty; } else { B.x += B.vx * k; B.y += B.vy * k; } B.s += (size - B.s) * 0.08 * k;
@@ -107,13 +130,13 @@
 
   /* ---------- run ---------- */
   let lenis = null; if (!calm && window.Lenis) { lenis = new Lenis({ lerp: 0.11, anchors: { offset: 0 } }); } const nav = $('#nav'); let lastY = scrollY, prev = performance.now();
-  const size = () => { vh = innerHeight; vw = innerWidth; laneEls.forEach((_, i) => drawLane(i)); }; addEventListener('resize', size); const seen = e => { const r = rect(e); return r.bottom > -40 && r.top < vh + 40; };
+  const size = () => { vh = innerHeight; vw = innerWidth; narrow(); laneEls.forEach((_, i) => drawLane(i)); }; addEventListener('resize', size); const seen = e => { const r = rect(e); return r.bottom > -40 && r.top < vh + 40; };
   function frame(t) {
     const dt = Math.min(50, t - prev); prev = t; if (lenis) lenis.raf(t); const y = scrollY; if (Math.abs(y - lastY) > 4) { nav.classList.toggle('away', y > lastY && y > 200); nav.classList.toggle('solid', y > vh * 0.5); lastY = y; }
-    if (seen(heroCv)) drawHero(t); if (seen(how)) drawStory(); if (seen(tuneCv)) drawTune(); if (seen(lanesEl)) { const p = stackSet.pos, r = rect(lanesEl), side = parseFloat(getComputedStyle(lanesEl).getPropertyValue('--side')); mhead.style.transform = `translate3d(${(p === null ? 0 : p) * (r.width - side)}px,0,0)`; }
+    if (seen(heroCv)) drawHero(t); if (seen(how)) drawStory(); if (seen(oneCv)) drawOne(dt); if (seen(tuneCv)) drawTune(); if (seen(lanesEl)) { const p = stackSet.pos, r = rect(lanesEl), side = parseFloat(getComputedStyle(lanesEl).getPropertyValue('--side')); mhead.style.transform = `translate3d(${(p === null ? 0 : p) * (r.width - side)}px,0,0)`; }
     for (const f of feats) { const r = rect(f); if (r.top < vh && r.bottom > 0) f.style.setProperty('--f', calm ? '100%' : clamp((vh * 0.86 - r.top) / (vh * 0.36)) * 100 + '%'); } if (!calm && seen(phone)) { const r = rect(phone), k = (r.top + r.height / 2 - vh / 2) / vh; phone.style.transform = `rotate(${(-5 + k * 9).toFixed(2)}deg)`; } if (!calm && seen(film)) { const r = rect(film), k = (r.top + r.height / 2 - vh / 2) / vh; film.parentElement.style.transform = `rotate(${(4 - k * 8).toFixed(2)}deg)`; } drawEdges(); flyBird(dt); if (!document.hidden) requestAnimationFrame(frame);
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { silence(); tapNo++; hush(); } else { prev = performance.now(); requestAnimationFrame(frame); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { silence(); clip.pause(); tapNo++; hush(); } else { prev = performance.now(); requestAnimationFrame(frame); } });
   size(); if (document.fonts) document.fonts.ready.then(size); requestAnimationFrame(frame); window.site = { heroSet, stackSet, voice, B, choose, flip };
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 })();

@@ -36,9 +36,20 @@ export async function makeLink() {
   const head = new TextEncoder().encode(JSON.stringify(s)), out = new Out(); out.u(1); out.u(head.length); let all = [...out.a, ...head]; for (const u of takes) { const l = new Out(); l.u(u.length); all = [...all, ...l.a, ...u]; }
   return { url: (SITE && window.Capacitor ? SITE.replace(/\/$/, '') + '/studio/' : location.origin + location.pathname.replace(/index\.html$/, '')) + '#s=' + b64(await squash(Uint8Array.from(all), 'in')), left: [...told] };
 }
+/* A link can be written by anyone. Numbers that make no sense are pulled back into range, so a bad link gives an odd song and never a stuck page */
+const within = (v, lo, hi, or) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or, list = (v, most) => Array.isArray(v) ? v.slice(0, most) : null, few = (v, most, lo, hi) => { const a = list(v, most); return a && a.length ? a.map(x => within(x, lo, hi, 0)) : undefined; };
+function tidy(s) {
+  s.bpm = within(s.bpm, 30, 300, 100); s.beats = Math.round(within(s.beats, 2, 12, 4)); s.key = Math.round(within(s.key, 0, 11, 0)); if (s.sections) { s.sections = (list(s.sections, 40) || []).filter(x => x && typeof x === 'object').map(x => ({ ...x, at: within(x.at, 0, 400, 0), n: within(x.n, 0.25, 200, 4), name: String(x.name || '') })); if (!s.sections.length) delete s.sections; }
+  if (s.form) { const at = few(s.form.at, 600, 0, 400), n = Math.round(within(s.form.n, 1, 400, 0)); if (at && n) s.form = { n, at: at.map(Math.round) }; else delete s.form; }
+  for (const t of s.tracks) {
+    if (t.start !== undefined) t.start = within(t.start, -64, 5000, 0); for (const k of ['down', 'home']) if (t[k] !== undefined) t[k] = within(t[k], -200, 5000, 0);
+    if (t.map) { let a = -Infinity, b = -Infinity; t.map = (list(t.map, 3000) || []).filter(q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]) && q[0] > a && q[1] > b && Math.abs(q[1]) < 5000 && ((a = q[0]), (b = q[1]), true)); if (t.map.length < 2) delete t.map; }
+    if (t.cut) { t.cut = few(t.cut, 2, 0, 5000); if (!t.cut || t.cut.length < 2 || t.cut[1] <= t.cut[0]) delete t.cut; } if (t.spots) { t.spots = few(t.spots, 64, 0, 5000); if (!t.spots) delete t.spots; }
+  } return s;
+}
 export async function openLink(code) {
   const u = await squash(un64(code), 'out'), r = new In(u); if (r.u() !== 1) throw new Error('version'); const n = r.u(), m = JSON.parse(new TextDecoder().decode(u.subarray(r.i, r.i + n))); r.i += n; const takes = []; while (r.i < u.length) { const l = r.u(); takes.push(openTrack(u.subarray(r.i, r.i + l))); r.i += l; } const ids = [];
   for (const track of takes) { const id = uid('take'); await db.put('takes', { id, track, linked: true, made: Date.now() }); ids.push(id); }
   const s = { ...newSong(), ...m, id: uid('song'), name: String(m.name || 'Song').slice(0, 60) }, key = new Map(), known = t => t.kind === 'bits' || t.inst === undefined || Catalog.byId[t.inst]; s.tracks = m.tracks.slice(0, 24).filter(t => fresh[t.kind] || t.kind === 'beat' || t.kind === 'bits').filter(t => t.kind !== 'tune' || ids[t.take]).map(t => { if (!known(t)) t.inst = t.kind === 'beat' ? 'kit-studio' : 'violin'; return t; }).map(t => { const b = base({ ...t, inst: t.inst || '' }, s) || {}, o = { ...b, ...t, id: uid(t.kind) }; key.set(t.id, o.id); return o; }); for (const t of s.tracks) { if (isTune(t)) { t.take = ids[t.take]; t.linked = true; } if (t.follow !== undefined) t.follow = key.get(t.follow); if (t.clips) t.clips = t.clips.map(([bit, at, by]) => ({ id: uid('bit'), bit, at, ...(by ? { by } : {}) })); }
-  await db.put('songs', s); return s;
+  tidy(s); await db.put('songs', s); return s;
 }

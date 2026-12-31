@@ -1,6 +1,6 @@
 /* Correcting a tune by hand: every note is a pill you can tap, drag up or down, lengthen, shorten or delete. */
 /* global Engine */
-import { song, stems, change, find, setNotes, spell, spb } from './song.js';
+import { song, stems, change, find, setNotes, spell, spb, beatAt } from './song.js';
 import { audition, wake, play, context, transport, stop } from './player.js';
 import { run } from './engine.js';
 import { h, btn, clamp } from './ui.js';
@@ -35,7 +35,7 @@ export function noteEditor(t) {
   function kill() { L.splice(sel, 1); sel = Math.min(sel, L.length - 1); save('Deleted'); redraw(); }
   function more() { const n = L[sel], N = L[sel + 1], len = clamp(n.b - n.a, 0.15, 0.6), a = n.b; let b = a + len; if (N && N.a - a < 0.1) { const m = (n.a + n.b) / 2; if (!n.add && !n.o) n.o = [n.a, n.b]; b = n.b; n.b = +m.toFixed(3); L.splice(sel + 1, 0, { a: +m.toFixed(3), b, m: n.m, set: step(n.to, 1), to: step(n.to, 1), add: 1 }); } else { if (N) b = Math.min(b, N.a); L.splice(sel + 1, 0, { a: +a.toFixed(3), b: +b.toFixed(3), m: n.m, set: step(n.to, 1), to: step(n.to, 1), add: 1 }); } sel++; hear(cur(), L[sel].to + shift); save('Added'); redraw(); }
   function back() { change(() => setNotes(id, null), { quiet: true, wait: 0 }); sel = -1; inner = null; read(); }
-  function from() { const t = cur(), n = L[sel] || L[0], k = (t.takeBpm || song.now.bpm) / song.now.bpm; if (transport.playing) stop(true); wake().then(() => play(Math.max(0, t.start * spb() + n.a * k - 0.05))); }
+  function from() { const t = cur(), n = L[sel] || L[0]; if (transport.playing) stop(true); wake().then(() => play(Math.max(0, (t.start + beatAt(t, n.a)) * spb() - 0.05))); }
   /* a drag up or down changes the note, sideways scrolls */
   function hold(b, n, i) {
     let y0 = 0, x0 = 0, was = 0, on = false, moved = false; b.addEventListener('pointerdown', e => { if (e.button) return; y0 = e.clientY; x0 = e.clientX; was = n.to; on = true; moved = false; b.setPointerCapture(e.pointerId); });

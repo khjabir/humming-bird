@@ -1,6 +1,6 @@
 /* The song as an upright video: the hummingbird flies along your tune. Made on the device, frame by frame where the browser can, otherwise by filming it as it plays. */
 /* global Bird */
-import { song, stems, isTune, colorOf, instName, spb, len, every, plays, firstBar } from './song.js';
+import { song, stems, isTune, colorOf, instName, spb, len, spotsOf } from './song.js';
 import { bounce, audible, context, wake, stop } from './player.js';
 import { styleOf } from './arrange.js';
 import { clamp } from './ui.js';
@@ -15,7 +15,7 @@ export function stretch(secs) { const all = len() + 0.8; if (!secs || all <= sec
 /* every tune as lines to draw, and the height the bird follows, in seconds of the song */
 function plan(a, z) {
   const q = spb(), lines = [], n = Math.ceil((z - a) * FPS), path = new Float32Array(n).fill(NaN); let lo = 200, hi = 0;
-  for (const t of song.now.tracks) { const st = stems.get(t.id); if (!isTune(t) || !audible(t) || !st || !st.view) continue; for (let r = 0; r < (t.repeat || 1); r++) { if (!plays(t, firstBar(t, r))) continue; const at = (t.start + r * every(t)) * q; for (const p of st.view) { const s = at + p.t; if (s > z + 4 || s + p.len < a - 3) continue; lines.push({ s, midi: p.midi, rel: p.rel, c: colorOf(t), main: !t.harmony && t.role !== 'lead' && !lines.some(l => l.main && l.id !== t.id && l.s < s + p.len && s < l.s + l.midi.length / 50), id: t.id }); } } }
+  for (const t of song.now.tracks) { const st = stems.get(t.id); if (!isTune(t) || !audible(t) || !st || !st.view) continue; for (const spot of spotsOf(t)) { const at = spot * q; for (const p of st.view) { const s = at + p.t; if (s > z + 4 || s + p.len < a - 3) continue; lines.push({ s, midi: p.midi, rel: p.rel, c: colorOf(t), main: !t.harmony && t.role !== 'lead' && !lines.some(l => l.main && l.id !== t.id && l.s < s + p.len && s < l.s + l.midi.length / 50), id: t.id }); } } }
   for (const l of lines) if (l.main) { for (let i = 0; i < l.midi.length; i++) { lo = Math.min(lo, l.midi[i]); hi = Math.max(hi, l.midi[i]); } for (let f = Math.max(0, Math.floor((l.s - a) * FPS)); f < Math.min(n, (l.s + l.midi.length / 50 - a) * FPS); f++) path[f] = l.midi[clamp(Math.round((f / FPS + a - l.s) * 50), 0, l.midi.length - 1)]; }
   if (hi < lo) { lo = 55; hi = 67; } const mid = (lo + hi) / 2, half = Math.max(6, (hi - lo) / 2 + 1); let prev = mid; const fly = new Float32Array(n); for (let f = 0; f < n; f++) { let want = path[f]; if (want !== want) { want = mid; for (let k = 1; k < 24 && f + k < n; k++) if (path[f + k] === path[f + k]) { want = path[f + k]; break; } } prev += (want - prev) * 0.2; fly[f] = prev; } return { lines, fly, mid, half };
 }

@@ -8,7 +8,10 @@ Open the studio on one iPhone and one Android phone, over `https`. For each, tic
 
 | Try this | It should |
 |---|---|
-| Tap **Hum a new tune** and allow the microphone | Start listening within a second |
+| Tap **Turn my singing into a song** and allow the microphone | Start listening within a second |
+| Sing a verse and a chorus you know, tap stop | Give a whole song in under half a minute, with your voice on top and the drums on your beat |
+| Tap another style, then **Shift by one beat** | Rebuild the song without losing your singing |
+| Go back, tap **Hum a tune** | Start listening again |
 | Hum for ten seconds, tap stop | Play your tune on an instrument, loud and clear, also with the ring switch on silent |
 | Tap a style in the sheet that opens | Bring in a band without a gap or a crackle |
 | Put headphones on, open **Settings**, tap **Measure the delay** | Say how many milliseconds it found |
@@ -26,7 +29,8 @@ Pick people who do not make music. Hand over the phone and say only: *“Make a 
 2. Did they take the tour, skip it, or miss it?
 3. Did they smile when their tune came back, or look puzzled?
 4. Which button did they tap by mistake?
-5. Did they find a style, a full song, and how to send it, without asking?
+5. When their singing came back as a song, did the drums fit? Did they sing along?
+6. Did they change something, and find how to send it, without asking?
 
 Afterwards ask three questions:
 

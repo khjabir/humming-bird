@@ -1,6 +1,6 @@
 /* The mixer and transport. Volume, pan, tone and room are live audio nodes, so they never need a new render. */
 /* global Engine, Catalog */
-import { song, len, spb, stems, onStem, every, isTune, plays, firstBar, clipOn, stemAt } from './song.js';
+import { song, len, spb, stems, onStem, isTune, spotsOf, spanOf, leadOf, clipOn, stemAt } from './song.js';
 import { run } from './engine.js';
 let ac, live; const rooms = new Map(); const listeners = new Set();
 export const transport = { playing: false, loop: true, pos: 0, on: f => listeners.add(f) };
@@ -63,7 +63,8 @@ export function place(g, t, at, from, end, fade = 0.004, st = stems.get(t.id)) {
   if (st.clips) { for (const k of t.clips) { const b = clipOn(st, k), a = k.at * q; if (b && a + b.duration > from) put(b, at + Math.max(a, from), Math.max(0, from - a), b.duration); } }
   else if (st.loop) { const a = t.start * q; if (end > a) lay(a, end - a, st.buffer, st.loop); }
   else if (st.every) { for (let a = t.start * q; a < end - 0.01; a += st.every) lay(a, a + st.every > end + 0.01 ? end - a : st.buffer.duration, st.buffer); }
-  else for (let r = 0; r < (t.repeat || 1); r++) { if (isTune(t) && !plays(t, firstBar(t, r))) continue; const a = (t.start + r * every(t)) * q + (t.nudge || 0) / 1000, L = st.buffer.duration; if (isTune(t)) { if (a + L > from) put(st.buffer, at + Math.max(a, from), Math.max(0, from - a), L); } else lay(a, L, st.buffer); }
+  else if (isTune(t)) spotsOf(t).forEach((spot, i, all) => { const a = spot * q + (t.nudge || 0) / 1000, room = all[i + 1] === undefined ? 1e9 : all[i + 1] - spot + leadOf(t), over = spanOf(t) > room + 0.05, L = over ? room * q : st.buffer.duration; if (a + L > from) { const b = Math.max(a, from); put(st.buffer, at + b, b - a, over ? a + L - b : L, 0, over); } });      // a long last note makes way for the next time round
+  else lay(t.start * q, st.buffer.duration, st.buffer);
   return out;
 }
 let end = 0, passes = [], timer = 0;

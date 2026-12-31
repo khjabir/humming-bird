@@ -5,26 +5,29 @@
   </picture>
 </p>
 
-<p align="center"><b>Hum a tune. Hear the band.</b><br>Turn your voice into 63 instruments, pick a style, make it a full song, then send it as a video or a link. No music background needed.<br>Free, open source, and everything happens on your device.</p>
+<p align="center"><b>Hum a tune. Hear the band.</b><br>Sing for ten seconds, tap once, and get a whole song built around your voice. Then change any part of it. No music background needed.<br>Free, open source, and everything happens on your device.</p>
 
 ![The website: a hummingbird flying along a melody](docs/website.webp)
 
-| Record | Pick an instrument | Tune it |
+![One singer, and the band the app built around them](docs/website-song.webp)
+
+| Sing | One tap makes the song | Change who plays |
 |---|---|---|
-| ![The bird follows your pitch while you hum](docs/studio-record.webp) | ![Instruments grouped by family](docs/studio-sound.webp) | ![Auto-tune and harmonies](docs/studio-tune.webp) |
+| ![The bird follows your pitch while you sing](docs/studio-record.webp) | ![Your song: play it, change the singer or the style, then fine-tune it](docs/studio-song.webp) | ![Instruments grouped by family](docs/studio-sound.webp) |
 
 | Pick a style | Final polish | Save |
 |---|---|---|
 | ![Nineteen ready-made styles](docs/studio-styles.webp) | ![Six finishes with a before and after](docs/studio-polish.webp) | ![Four sound qualities and separate parts](docs/studio-save.webp) |
 
-| Fix a wrong note | Save as a video | Learn it in a minute, in Malayalam too |
-|---|---|---|
-| ![Each note is a bar you can drag](docs/studio-notes.webp) | ![The hummingbird flies along your tune](docs/video.webp) | ![The guided tour in Malayalam](docs/studio-tour.webp) |
+| Tune it | Fix a wrong note | Save as a video | Learn it in a minute, in Malayalam too |
+|---|---|---|---|
+| ![Auto-tune and harmonies](docs/studio-tune.webp) | ![Each note is a bar you can drag](docs/studio-notes.webp) | ![The hummingbird flies along your tune](docs/video.webp) | ![The guided tour in Malayalam](docs/studio-tour.webp) |
 
 ![A short hum, arranged into a full song](docs/studio-desktop.webp)
 
 ## What it does
 
+- **One tap, whole song.** Tap **Turn my singing into a song** and sing or hum, ten seconds or two minutes. The app finds your speed, your key and where the bars fall, picks a style that suits the tune, and builds an opening, a verse, a chorus, a solo and an ending around you. If you already sang verses and choruses, it finds them and keeps your order. Let your own voice carry the tune or hand it to an instrument, hear it in other styles, then open it and change anything: each part, each note, each chord. It works on a voice note too.
 - **Hum or sing into any instrument.** It plays your tune the way a musician would: on the note, with its own vibrato, in the shape of your phrasing. Slides and gamakas carry over, the shake in an untrained voice does not. Want every wobble? Move the dial to “As I sang it”. 63 instruments: nadaswaram, sitar, veena, bansuri, sarangi, shehnai, harmonium, strings, winds, brass, guitars, keys, mallets, choir and synths.
 - **Learn it in a minute.** A guided tour lights up one button at a time and says what it does. The **Guide** button brings any of it back whenever you need it.
 - **Three ideas after your first hum.** Hear your tune in three styles, tap the one you like, or keep just your tune.
@@ -110,6 +113,18 @@ your voice ─▶ pitch and loudness, 200 times a second
 
 Your own voice is handled separately. Auto-tune brings a take that was 27 cents off to 3 cents at its natural setting and 1 cent at “robot”.
 
+### From singing to a song
+
+Nobody sings like a clock, so the app does not ask you to. It follows you.
+
+1. **Speed and bars.** Each clear start of a syllable is a clue. The app tries many ways to count along, letting the speed drift and letting you breathe, and keeps the one that explains your singing best: how fast, three beats in a bar or four, and which beat is “one”.
+2. **Your timing, on the beat.** That count becomes a map from your clock to the band’s. Your take is stretched along it by small amounts, so the drums can stay steady and you still sound like you.
+3. **The shape.** Short takes become the verse and return as the chorus. In longer ones the app looks for the stretch that comes back, sits higher, is sung stronger and starts after a breath, and treats that as the chorus.
+4. **The band.** Chords are chosen from your notes. The verse is held back, the chorus brings everyone in, an instrument answers in the gaps you leave, another takes a solo from your tune, and the last chorus has backing singers.
+5. **The balance.** Every part is measured and set so that you stay on top.
+
+How well does it follow? In a test with 23 traditional tunes, sung by a computer that wobbles and drifts like a person, the speed was right 95% of the time, three or four beats 95%, and bar one about 85%. When the drums land in the wrong place, tap **Shift by one beat** on the “Your song” screen. It needs one person singing or humming, with nothing else playing in the room, and about ten seconds to go on.
+
 ### Sound quality
 
 | Choice | File | Good for |
@@ -137,7 +152,7 @@ The club, trap, dusty, film, Kerala and daf drums, seven synths and all drops an
 
 ### Songs in a link
 
-Instruments only need your notes, not your recording. The pitch line of each hum is kept as a few straight strokes, packed with the settings and squeezed, so a two-minute song with a dozen parts becomes a link of about 3,000 characters. The part after `#` never leaves the browser. Three things do not fit: your recorded voice (a flute plays that part), instruments you taught it, and sounds from your files. A project copy carries those.
+Instruments only need your notes, not your recording. The pitch line of each hum is kept as a few straight strokes, packed with the settings and squeezed, so a two-minute song with a dozen parts becomes a link of about 3,000 to 4,000 characters. The part after `#` never leaves the browser. Three things do not fit: your recorded voice (a flute plays that part), instruments you taught it, and sounds from your files. A project copy carries those.
 
 ### Videos
 
@@ -153,7 +168,7 @@ No framework and no build step: HTML, CSS and JavaScript modules.
 
 | Part | Tech |
 |---|---|
-| Sound engine | Own JavaScript, no dependencies: YIN pitch detection with a Viterbi path, additive resynthesis, PSOLA voice tuning |
+| Sound engine | Own JavaScript, no dependencies: YIN pitch detection with a Viterbi path, beam search for beat and bars, additive resynthesis, PSOLA voice tuning |
 | Studio | Web Audio, AudioWorklet, Web Workers, Canvas, IndexedDB |
 | MP3 | [LAME](https://lame.sourceforge.net), as [lamejs](https://github.com/zhuker/lamejs), loaded only when you save an MP3 |
 | Video | WebCodecs and [mp4-muxer](https://github.com/Vanilagy/mp4-muxer), loaded only when you save a video |

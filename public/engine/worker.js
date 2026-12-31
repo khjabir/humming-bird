@@ -33,7 +33,7 @@ const ops = {
   async analyse({ take, pcm, sr }) {
     const x = Float32Array.from(pcm, v => v / 32768), t = E.trackPitch(x, sr); tracks.set(take, t);
     const ph = E.phrases(t), key = ph.length ? E.guessKey(t) : null, notes = ph.length ? E.notesFrom(E.shape(t, { range: [0, 127], centre: 60 }, { correct: 0.75 })) : [];
-    return { track: { n: t.n, midi: t.midi, db: t.db, conf: t.conf, gate: t.gate, ref: t.ref, duration: t.duration, fps: t.fps }, key, notes, tempo: E.findTempo(notes), first: ph.length ? ph[0].a / E.FPS : 0, last: ph.length ? (ph[ph.length - 1].a + ph[ph.length - 1].len) / E.FPS : 0 };
+    return { track: { n: t.n, midi: t.midi, db: t.db, conf: t.conf, gate: t.gate, ref: t.ref, duration: t.duration, fps: t.fps }, key, notes, tempo: E.findTempo(notes), feel: E.follow(E.attacks(t, notes)), open: E.openness(x, sr, t), first: ph.length ? ph[0].a / E.FPS : 0, last: ph.length ? (ph[ph.length - 1].a + ph[ph.length - 1].len) / E.FPS : 0 };
   },
   async put({ take, track }) { tracks.set(take, track); return true; },
   async drop({ take }) { tracks.delete(take); return true; },
@@ -42,7 +42,8 @@ const ops = {
     const t = cutTrack(await trackOf(take), from, to); let r; opts = within(opts, from, to); if (opts.vary && inst !== 'voice') opts = { ...opts, notes: E.vary(t, { ...opts, beat: d.beat / (opts.stretch || 1) }) };
     if (inst === 'voice') { const p = await ask('pcm', { take }), a = Math.round((from || 0) * p.sr), b = to ? Math.round(to * p.sr) : p.pcm.length, x = new Float32Array(p.pcm.length); for (let i = Math.max(0, a); i < b && i < x.length; i++) x[i] = p.pcm[i] / 32768; if (opts.clean) { if (spotless.key !== take) { spotless.key = take; spotless.x = E.cleanVoice(Float32Array.from(p.pcm, v => v / 32768), p.sr); } for (let i = 0; i < x.length; i++) x[i] = i >= a && i < b ? spotless.x[i] : 0; } r = E.renderVoice(x, p.sr, t, opts); }
     else { const m = await get(inst), perf = E.shape(t, m, opts); m.beat = d.beat; if (!perf.phrases.length) return { empty: true }; if (m.kind === 'pluck') await decode([...new Set(E.plan(m, perf).map(v => m.samples[v.s]))], E.sample); r = E.render(t, m, { perf }); trim(inst); }
-    return { ...out(r, d), view: viewOf(r.perf), notes: E.notesFrom(r.perf) };
+    let view = viewOf(r.perf), notes = E.notesFrom(r.perf); if (d.win) { const a = Math.max(0, d.win[0]), n = Math.round(a * r.sr), z = Math.round((d.win[1] + 2.5) * r.sr); r.channels = r.channels.map(c => c.slice(n, z)); view = view.map(p => ({ ...p, t: p.t - a })); notes = notes.map(q => ({ ...q, t: q.t - a })); }      // only a part of the take
+    return { ...out(r, d), view, notes };
   },
   async parts(d) {                                           // chords and bass
     const { inst, lanes, secs } = d, m = await get(inst), used = lanes.filter(l => l.length); if (!used.length) return { empty: true };
